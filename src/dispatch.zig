@@ -22,6 +22,7 @@
 const std = @import("std");
 const compat = @import("compat.zig");
 const builtin = @import("builtin");
+const assert = std.debug.assert;
 const simd = @import("simd.zig");
 const root = @import("root.zig");
 const bmp = @import("bmp.zig");
@@ -185,7 +186,7 @@ inline fn argsFromWords(comptime f: anytype, w: [6]usize) std.meta.ArgsTuple(@Ty
         args[k] = argFromWords(p.?, w[i..]);
         i += comptime wordCount(p.?);
     }
-    comptime std.debug.assert(i <= w.len);
+    comptime assert(i <= w.len);
     return args;
 }
 
@@ -373,10 +374,10 @@ inline fn toResultAs(comptime t: bool, r: anytype) RetAs(@TypeOf(r), t) {
                 // equal: the low word is zero, as a two-field result's tag
                 // is, with no shifts on the path every success takes.
                 if (tag == 0) {
-                    std.debug.assert(second == first);
+                    assert(second == first);
                     break :blk high;
                 }
-                std.debug.assert(second >> (@bitSizeOf(usize) - 8) == 0);
+                assert(second >> (@bitSizeOf(usize) - 8) == 0);
                 break :blk @as(W, tag | second << 8) | high;
             }
             var w: W = 0;
@@ -614,7 +615,7 @@ fn xgetbv() u32 {
 /// of wired functions, so one test build checks every kernel through the
 /// path consumers call.
 pub fn forEachLevel(comptime f: anytype, args: anytype) !void {
-    comptime std.debug.assert(pin);
+    comptime assert(pin);
     defer pinned = simd.isa;
     const cpu = detect();
     pinned = simd.isa;

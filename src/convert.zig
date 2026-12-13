@@ -33,6 +33,8 @@
 const std = @import("std");
 const compat = @import("compat.zig");
 const builtin = @import("builtin");
+const assert = std.debug.assert;
+const print = std.debug.print;
 const Endian = std.builtin.Endian;
 const result = @import("result.zig");
 const ConvertResult = result.ConvertResult;
@@ -86,7 +88,7 @@ pub fn utf8ToUtf32Replacing(src: []const u8, dst: []u32) usize {
     return dispatch.call(@src(), utf8ToUtf32ReplacingKernel, .{ src, dst });
 }
 fn utf8ToUtf32ReplacingKernel(src: []const u8, dst: []u32) usize {
-    std.debug.assert(dst.len >= src.len);
+    assert(dst.len >= src.len);
     return utf8ToUnits(u32, native, .replacing, src, dst).count;
 }
 pub fn utf8ToLatin1(src: []const u8, dst: []u8) ConvertResult {
@@ -4048,7 +4050,7 @@ fn expectSame(
     var got_buf: [8192]T = undefined;
     const want = refConvert(from, to, checked, src, want_buf[0..size]);
     const got = simdConvert(from, to, checked, src, got_buf[0..size]);
-    errdefer std.debug.print("{t} to {t} ({s}), {d} units into {d}: want {t}@{d} wrote {d}, got {t}@{d} wrote {d}\n", .{
+    errdefer print("{t} to {t} ({s}), {d} units into {d}: want {t}@{d} wrote {d}, got {t}@{d} wrote {d}\n", .{
         from,        to,         if (checked) "checked" else "valid", src.len, size,
         want.err,    want.count, want.written,                        got.err, got.count,
         got.written,
@@ -4242,7 +4244,7 @@ fn expectReplacing(src: []const u8) !void {
     @memset(&got, 0xAAAA_AAAA);
     const n = scalar.utf8ToUtf32Replacing(src, &want);
     const m = utf8ToUtf32Replacing(src, got[0..src.len]);
-    errdefer std.debug.print("replacing {d} bytes, want {d} code points, got {d}: {x}\n", .{ src.len, n, m, src });
+    errdefer print("replacing {d} bytes, want {d} code points, got {d}: {x}\n", .{ src.len, n, m, src });
     try testing.expectEqualSlices(u32, want[0..n], got[0..m]);
     for (got[src.len..]) |u| try testing.expectEqual(0xAAAA_AAAA, u);
 }

@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const assert = std.debug.assert;
 const result = @import("result.zig");
 const Result = result.Result;
 
@@ -35,12 +36,14 @@ pub const LastChunk = enum {
     stop_before_partial,
 };
 
+// ast-grep-ignore: public-struct-field-default -- options bag: call sites override one knob
 pub const EncodeOptions = struct {
     alphabet: Alphabet = .standard,
     /// Pad the output with `=` to a multiple of four characters.
     padding: bool = true,
 };
 
+// ast-grep-ignore: public-struct-field-default -- options bag: call sites override one knob
 pub const DecodeOptions = struct {
     alphabet: Alphabet = .standard,
     last_chunk: LastChunk = .loose,
@@ -63,7 +66,7 @@ pub fn maxDecodedLen(n: usize) usize {
 /// Encodes `src` into `dst` and returns the number of characters written,
 /// `encodedLen(src.len, options)`. `dst` must hold that many.
 pub fn encode(dst: []u8, src: []const u8, options: EncodeOptions) usize {
-    std.debug.assert(dst.len >= encodedLen(src.len, options));
+    assert(dst.len >= encodedLen(src.len, options));
     return encodeChars(dst, src, options.alphabet.chars(), options.padding);
 }
 

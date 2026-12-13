@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
+const print = std.debug.print;
 const simd = @import("simd.zig");
 const BmpResult = @import("result.zig").BmpResult;
 const dispatch = @import("dispatch.zig");
@@ -550,7 +551,7 @@ fn expectToUtf8(src: []const u16, size: usize) !void {
     var got: [3 * 1024 + 64]u8 = undefined;
     @memset(&got, 0xAA);
     const r = convert.bmpToUtf8(src, got[0..size]);
-    errdefer std.debug.print("bmpToUtf8: {d} units into {d} bytes: want {d}/{d}, got {d}/{d}\n", .{
+    errdefer print("bmpToUtf8: {d} units into {d} bytes: want {d}/{d}, got {d}/{d}\n", .{
         src.len, size, read, n, r.read, r.written,
     });
     try testing.expectEqual(BmpResult{ .read = read, .written = n }, r);
@@ -590,7 +591,7 @@ fn expectFromUtf8(src: []const u8, size: usize) !void {
     var got: [1024 + 64]u16 = undefined;
     @memset(&got, 0xAAAA);
     const r = convert.utf8ToBmp(src, got[0..size]);
-    errdefer std.debug.print("utf8ToBmp: {d} bytes into {d} units: want {d}/{d}, got {d}/{d}\n", .{
+    errdefer print("utf8ToBmp: {d} bytes into {d} units: want {d}/{d}, got {d}/{d}\n", .{
         src.len, size, stop, n, r.read, r.written,
     });
     try testing.expectEqual(BmpResult{ .read = stop, .written = n }, r);

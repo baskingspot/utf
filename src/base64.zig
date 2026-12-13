@@ -15,6 +15,8 @@ const std = @import("std");
 const compat = @import("compat.zig");
 const builtin = @import("builtin");
 const testing = std.testing;
+const assert = std.debug.assert;
+const print = std.debug.print;
 const simd = @import("simd.zig");
 const dispatch = @import("dispatch.zig");
 const result = @import("result.zig");
@@ -100,7 +102,7 @@ pub const native: Isa = for ([_]Isa{ .avx512vbmi, .avx2, .ssse3, .neon }) |isa| 
 
 pub fn encodeWith(comptime isa: Isa, comptime alphabet: Alphabet, dst: []u8, src: []const u8, padding: bool) usize {
     const options: EncodeOptions = .{ .alphabet = alphabet, .padding = padding };
-    std.debug.assert(dst.len >= encodedLen(src.len, options));
+    assert(dst.len >= encodedLen(src.len, options));
     const K = Kernel(isa, alphabet);
     const n = K.lanes;
     const bytes = n / 4 * 3;
@@ -1153,7 +1155,7 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
         /// values already decoded.
         const lag = 256;
         comptime {
-            std.debug.assert(64 + lag + 72 <= ring - 64);
+            assert(64 + lag + 72 <= ring - 64);
         }
 
         /// Stages the values of `values` not in `space` at ring position
@@ -1465,7 +1467,7 @@ fn expectSameDecode(dst_len: usize, src: []const u8, options: DecodeOptions) !vo
             if (!same) {
                 const where = if (dst.ptr == s.ptr) " in place" else "";
                 const fmt = "{t}{s} {any} dst_len={d} src=\"{f}\"\n";
-                std.debug.print(fmt, .{ isa, where, options, dst_len, std.zig.fmtString(src) });
+                print(fmt, .{ isa, where, options, dst_len, std.zig.fmtString(src) });
             }
             try testing.expectEqual(want, got);
             if (want.err == .none) try testing.expectEqualSlices(u8, want_buf[0..want.count], dst[0..got.count]);
