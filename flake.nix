@@ -42,6 +42,9 @@
               time
               curl
             ]
+            # `zig build test -fqemu` on a big-endian target (`just
+            # test-big-endian`), which only a Linux host runs.
+            ++ lib.optionals stdenv.hostPlatform.isLinux [ qemu-user ]
             ++ [ config.packages."ziglint-0-17" ];
         in
         {

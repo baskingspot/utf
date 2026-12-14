@@ -36,6 +36,11 @@ test:
     zig build test --summary all
     zig build test -Doptimize=ReleaseSafe --summary all
 
+[doc("The tests on big-endian s390x under qemu, where memory's byte order differs from every hosted runner")]
+[group("test")]
+test-big-endian:
+    {{ if os() == "linux" { "zig build test -Dtarget=s390x-linux-musl -fqemu -Doptimize=ReleaseSafe --summary all" } else { "echo 'test-big-endian needs a Linux host: qemu-user is in the Linux dev shell only'" } }}
+
 [doc("Lint Zig, Go, Nix, Markdown, the workflows, and this justfile: ziglint, baskingspot-lint, zig fmt, gofmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:
@@ -99,7 +104,7 @@ check-link:
 [group("ci")]
 check: test check-windows check-32 check-link
 
-[doc("Everything CI runs: the gate, lint, and the docs build")]
+[doc("The main CI gate: the check gate, lint, and the docs build; the big-endian lane is its own job (`just test-big-endian`)")]
 [group("ci")]
 ci: check lint doc
 

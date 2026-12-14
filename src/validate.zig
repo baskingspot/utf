@@ -597,7 +597,9 @@ inline fn context(bytes: []const u8, pos: usize) Bytes {
     } else for (bytes[0..pos], 8 - pos..) |c, j| {
         w |= @as(u64, c) << @intCast(8 * j);
     }
-    const last8: @Vector(8, u8) = @bitCast(std.mem.nativeToLittle(u64, w));
+    // Zig 0.17's `@bitCast` puts earlier lanes in the less-significant bits
+    // on every target; `w` is that order already.
+    const last8: @Vector(8, u8) = @bitCast(w);
     return @shuffle(u8, last8, @as(@Vector(8, u8), @splat(0)), lastLanes());
 }
 

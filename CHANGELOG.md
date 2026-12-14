@@ -5,6 +5,10 @@ All notable changes to utf are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Big-endian targets: Zig 0.17's `@bitCast` puts an array's earlier elements in the less-significant bits on every target, and `validate`, `convert`, `length`, `bmp`, and `base64` still compensated for the old memory order. `validate.utf8` could panic or miss an error, `validate.utf16be` and `validate.utf32` could reject or pass bad units, `convert` and `length` could mis-size or mis-convert UTF-16 and UTF-32, `convert.bmpToUtf8`/`utf8ToBmp` could mis-order units, and `base64` could return wrong bytes or positions; little-endian targets are unchanged.
+
 ### Removed
 
 - Zig 0.16 support: `utf` requires Zig 0.17, `minimum_zig_version` is `0.17.0`, the flake has no `zig-old` dev shell, and CI has no 0.16 lane.
