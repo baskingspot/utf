@@ -421,9 +421,11 @@ inline fn decodeWindow(
     const hi3 = b << @splat(4) | (n1 >> @splat(2) & @as(B, @splat(0x0F)));
     const lo = @select(u8, ascii, b, @select(u8, is3, lo3, lo2));
     const hi = @select(u8, ascii, @as(B, @splat(0)), @select(u8, is3, hi3, hi2));
+    // Zig 0.17's `@bitCast` puts earlier lanes in the less-significant bits
+    // on every target, so a unit's low byte comes first everywhere.
     const units: @Vector(window, u16) = @bitCast(@shuffle(u8, lo, hi, blk: {
         var x: [2 * window]i32 = undefined;
-        for (&x, 0..) |*e, j| e.* = if ((j % 2 == 0) == (native == .little)) j / 2 else ~@as(i32, j / 2);
+        for (&x, 0..) |*e, j| e.* = if (j % 2 == 0) j / 2 else ~@as(i32, j / 2);
         break :blk x;
     }));
     return .{ .units = units, .starts = starts, .end = end };

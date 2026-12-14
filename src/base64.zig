@@ -821,19 +821,17 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
         }
 
         /// The shuffle that gathers each group of three bytes a, b, c into
-        /// the 32-bit lane b a c b (a b b c on big-endian targets), so that
-        /// 16-bit lanes hold a:b and b:c, for `lanes / 4` groups from group
-        /// `first`. Groups follow each other, or with `split`, each 16-byte
-        /// lane holds 12 bytes of a vector loaded `skip` bytes early: Muła
-        /// and Lemire's trick to shuffle only within lanes.
+        /// the 32-bit lane b a c b, so that 16-bit lanes hold a:b and b:c,
+        /// for `lanes / 4` groups from group `first`. Groups follow each
+        /// other, or with `split`, each 16-byte lane holds 12 bytes of a
+        /// vector loaded `skip` bytes early: Muła and Lemire's trick to
+        /// shuffle only within lanes. Zig 0.17's `@bitCast` gives these byte
+        /// lanes the same meaning on every target.
         fn spreadMask(comptime split: bool, comptime first: usize) [lanes]i32 {
             var m: [lanes]i32 = undefined;
             for (0..lanes / 4) |g| {
                 const base = if (split) g / 4 * 16 + g % 4 * 3 + (if (g < 4) skip else 0) else (first + g) * 3;
-                m[g * 4 ..][0..4].* = if (big)
-                    .{ base, base + 1, base + 1, base + 2 }
-                else
-                    .{ base + 1, base, base + 2, base + 1 };
+                m[g * 4 ..][0..4].* = .{ base + 1, base, base + 2, base + 1 };
             }
             return m;
         }
@@ -859,14 +857,14 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
                 const S = @Vector(lanes / 2, u4);
                 const hi = (w & rep(W, .{ 0xfc00, 0x0fc0 })) >> rep(S, .{ 10, 6 });
                 const lo = (w & rep(W, .{ 0x03f0, 0x003f })) << rep(S, .{ 4, 8 });
-                return lookup64(@bitCast(if (big) @byteSwap(hi | lo) else hi | lo));
+                return lookup64(@bitCast(hi | lo));
             }
             const t0 = w & rep(W, .{ 0xfc00, 0x0fc0 });
             const t1 = mulhi(t0, rep(W, .{ 0x0040, 0x0400 }));
             const t2 = w & rep(W, .{ 0x03f0, 0x003f });
             const t3 = t2 *% mul;
             // Each 16-bit lane holds two indices, the first in its low byte.
-            const idx: V = @bitCast(if (big) @byteSwap(t1 | t3) else t1 | t3);
+            const idx: V = @bitCast(t1 | t3);
             return idx +% offsets(idx);
         }
 
@@ -1254,10 +1252,7 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
             // Each 32-bit lane holds its three bytes in its low 24 bits.
             return @shuffle(u8, packWords(values), undefined, blk: {
                 var m: [lanes]i32 = @splat(0);
-                for (0..lanes / 4) |g| m[g * 3 ..][0..3].* = if (big)
-                    .{ g * 4 + 1, g * 4 + 2, g * 4 + 3 }
-                else
-                    .{ g * 4 + 2, g * 4 + 1, g * 4 };
+                for (0..lanes / 4) |g| m[g * 3 ..][0..3].* = .{ g * 4 + 2, g * 4 + 1, g * 4 };
                 break :blk m;
             });
         }
@@ -1283,12 +1278,12 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
                 // Pairs a:b into a*64 + b in 16-bit lanes, then those in
                 // 32-bit lanes, each with a shift each way: 8 instructions
                 // where the generic form below takes 10.
-                .neon => if (!big) blk: {
+                .neon => blk: {
                     const H = @Vector(lanes / 2, u16);
                     const h: H = @bitCast(values);
                     const p: D = @bitCast((h >> @splat(8)) | ((h << @splat(8)) >> @splat(2)));
                     break :blk (p >> @splat(16)) | ((p << @splat(16)) >> @splat(4));
-                } else packWordsGeneric(values),
+                },
                 .generic => packWordsGeneric(values),
             };
             return @bitCast(w);
@@ -1298,18 +1293,12 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
         inline fn packWordsGeneric(values: V) @Vector(lanes / 4, u32) {
             const D = @Vector(lanes / 4, u32);
             const x: D = @bitCast(values);
-            // The four values are the bytes of x, the first lowest on
-            // little-endian targets and highest on big-endian ones.
-            return if (big)
-                ((x >> @splat(6)) & rep(D, .{0xfc0000})) |
-                    ((x >> @splat(4)) & rep(D, .{0x3f000})) |
-                    ((x >> @splat(2)) & rep(D, .{0xfc0})) |
-                    (x & rep(D, .{0x3f}))
-            else
-                ((x & rep(D, .{0x3f})) << @splat(18)) |
-                    ((x & rep(D, .{0x3f00})) << @splat(4)) |
-                    ((x >> @splat(10)) & rep(D, .{0xfc0})) |
-                    (x >> @splat(24));
+            // The four values are the bytes of x, the first lowest on every
+            // target, so the first goes in the highest byte of the three.
+            return ((x & rep(D, .{0x3f})) << @splat(18)) |
+                ((x & rep(D, .{0x3f00})) << @splat(4)) |
+                ((x >> @splat(10)) & rep(D, .{0xfc0})) |
+                (x >> @splat(24));
         }
 
         const tables = decodeTables(alphabet);
@@ -1397,8 +1386,6 @@ const compress_table: [256]u64 = blk: {
     }
     break :blk t;
 };
-
-const big = builtin.cpu.arch.endian() == .big;
 
 /// A vector of `pattern` repeated.
 inline fn rep(comptime T: type, comptime pattern: anytype) T {

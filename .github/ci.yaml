@@ -4,6 +4,10 @@ jobs:
   # Runtime dispatch, which only a generic x86-64 build takes: the tests and
   # the oracle built for the baseline CPU, on an x86-64 runner.
   - recipe: check-dispatch
+  # Big-endian s390x under qemu: the byte order in memory, which no hosted
+  # runner has. It is the lane that catches a byte-order assumption in a
+  # `@bitCast`.
+  - recipe: test-big-endian
   # The NEON kernels on the hardware they are for.
   - recipe: check
     runners: [ubuntu-26.04-arm]

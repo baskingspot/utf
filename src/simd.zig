@@ -322,7 +322,11 @@ pub inline fn loadPartial(comptime T: type, src: []const T) Block(T) {
         2 => concat4(load16(s), load16(s[16..]), t, z),
         else => concat4(load16(s), load16(s[16..]), load16(s[32..]), t),
     };
-    return @bitCast(bytes);
+    // The bytes are in memory order; Zig 0.17's `@bitCast` reads them as a
+    // little-endian integer on every target, so a big-endian target swaps
+    // each wider lane back.
+    const v: Block(T) = @bitCast(bytes);
+    return if (T == u8 or builtin.cpu.arch.endian() == .little) v else @byteSwap(v);
 }
 
 /// Loads 16 bytes, the width every ISA path has.
@@ -346,7 +350,10 @@ inline fn tail16(s: []const u8) @Vector(16, u8) {
     } else if (r > 0) {
         x = @as(u32, s[0]) | @as(u32, s[r / 2]) << @intCast(8 * (r / 2)) | @as(u32, s[r - 1]) << @intCast(8 * (r - 1));
     }
-    return @bitCast(std.mem.nativeToLittle(u128, x));
+    // Zig 0.17's `@bitCast` puts earlier lanes in the less-significant bits
+    // on every target, so the integer built little-endian is the vector's
+    // byte order without a swap.
+    return @bitCast(x);
 }
 
 inline fn concat4(a: @Vector(16, u8), b: @Vector(16, u8), c: @Vector(16, u8), d: @Vector(16, u8)) @Vector(64, u8) {
@@ -538,7 +545,11 @@ pub inline fn storePartial(dst: anytype, v: anytype, n: usize) void {
 inline fn storeBytes(d: []u8, v: anytype) void {
     const size = @sizeOf(@TypeOf(v));
     const len = d.len;
-    const pieces: [size / 16]@Vector(16, u8) = @bitCast(v);
+    // The bytes of each lane in memory order; on a big-endian target the
+    // little-endian cast Zig 0.17 gives needs each wider lane swapped.
+    const Elem = @typeInfo(@TypeOf(v)).vector.child;
+    const ordered = if (Elem == u8 or builtin.cpu.arch.endian() == .little) v else @byteSwap(v);
+    const pieces: [size / 16]@Vector(16, u8) = @bitCast(ordered);
     const full = len / 16;
     inline for (0..size / 16) |k| {
         if (k < full) d[k * 16 ..][0..16].* = pieces[k];
@@ -549,7 +560,9 @@ inline fn storeBytes(d: []u8, v: anytype) void {
     inline for (1..size / 16) |k| {
         if (full == k) piece = pieces[k];
     }
-    const x = std.mem.littleToNative(u128, @bitCast(piece));
+    // `@bitCast` is little-endian in Zig 0.17 on every target, which is what
+    // `writeInt(..., .little)` expects.
+    const x: u128 = @bitCast(piece);
     const r = d[full * 16 ..];
     const m = len % 16;
     if (m >= 8) {
@@ -812,7 +825,9 @@ test "bitmask puts lane i in bit i" {
     const v: @Vector(64, u8) = a;
     try testing.expectEqual(0x2_0000_0021, bitmask(v == @as(@Vector(64, u8), @splat(1))));
     const w: @Vector(16, u16) = @bitCast(a[0..32].*);
-    const one: u16 = std.mem.nativeToLittle(u16, 1);
+    // Zig 0.17's `@bitCast` is little-endian on every target: lane 0 holds
+    // a[0] in its low byte, so 1 matches it everywhere.
+    const one: u16 = 1;
     try testing.expectEqual(0b1, bitmask(w == @as(@Vector(16, u16), @splat(one))));
     const x: @Vector(32, u16) = @bitCast(a);
     try testing.expectEqual(0x1_0005, bitmask(x != @as(@Vector(32, u16), @splat(0))));

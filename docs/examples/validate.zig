@@ -13,11 +13,12 @@ test "the checked form says what failed, and where" {
 }
 
 test "UTF-16 names the byte order in memory" {
-    // 0x00D8 is U+00D8 in little-endian bytes, and D800, an unpaired high
-    // surrogate, when the same bytes are read big-endian.
-    const units = [_]u16{ 0x00D8, 0x00E9 };
-    try std.testing.expect(utf.validate.utf16le(&units));
-    try std.testing.expect(!utf.validate.utf16be(&units));
+    // U+00D8 and U+00E9 as little-endian bytes. The same bytes are D800, an
+    // unpaired high surrogate, then E900 when read big-endian.
+    const bytes: [4]u8 align(2) = .{ 0xD8, 0x00, 0xE9, 0x00 };
+    const units = std.mem.bytesAsSlice(u16, &bytes);
+    try std.testing.expect(utf.validate.utf16le(units));
+    try std.testing.expect(!utf.validate.utf16be(units));
 }
 
 test "ASCII is its own check" {
