@@ -12,7 +12,6 @@
 //! returns.
 
 const std = @import("std");
-const compat = @import("compat.zig");
 const builtin = @import("builtin");
 const testing = std.testing;
 const assert = std.debug.assert;
@@ -444,15 +443,12 @@ inline fn decodeLines(
 const Words = @Int(.unsigned, 2 * @bitSizeOf(usize));
 
 inline fn toWords(r: Result) Words {
-    return @as(Words, compat.enumToInt(r.err)) << @bitSizeOf(usize) | r.count;
+    return @as(Words, @backingInt(r.err)) << @bitSizeOf(usize) | r.count;
 }
 
 inline fn fromWords(w: Words) Result {
     return .{
-        .err = compat.enumFromInt(
-            @TypeOf(@as(Result, undefined).err),
-            @as(u8, @truncate(w >> @bitSizeOf(usize))),
-        ),
+        .err = @fromBackingInt(@truncate(w >> @bitSizeOf(usize))),
         .count = @truncate(w),
     };
 }
@@ -916,7 +912,7 @@ fn Kernel(comptime isa: Isa, comptime alphabet: Alphabet) type {
             const ge26 = @as(I, @bitCast(idx)) > @as(I, @splat(25));
             const above: V = @bitCast(@select(i8, ge26, @as(I, @splat(-1)), @as(I, @splat(0))));
             const reduced = (idx -| splat(51)) -% above;
-            const table: [16]u8 = .{ 'A', o_lower } ++ comptime compat.repeat(u8, o_digit, 10) ++ .{ o_62, o_63, 0, 0 };
+            const table: [16]u8 = .{ 'A', o_lower } ++ comptime @as([10]u8, @splat(o_digit)) ++ .{ o_62, o_63, 0, 0 };
             return simd.lookup16(table, reduced);
         }
 

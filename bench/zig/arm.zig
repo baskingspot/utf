@@ -29,7 +29,6 @@ const std = @import("std");
 const mem = std.mem;
 const Io = std.Io;
 
-const compat = @import("compat");
 const testingx = @import("testingx");
 const utf = @import("utf");
 const impl = @import("build_options").impl;
@@ -276,7 +275,7 @@ const Utf = struct {
     /// `(src) usize` validates or counts; `(src, dst) ConvertResult` or
     /// `(src, dst) usize` converts; `(dst, src, options)` is base64.
     fn wrap(comptime f: anytype, comptime options: Options) Fn {
-        const params = comptime compat.paramTypes(@typeInfo(@TypeOf(f)).@"fn");
+        const params = comptime @typeInfo(@TypeOf(f)).@"fn".param_types;
         return struct {
             fn run(in: []align(4) const u8, out: []align(4) u8) Out {
                 if (params.len == 3) {
@@ -418,8 +417,7 @@ const Input = struct {
 
 /// Every file in `bench/corpus-gen/<op.dir>`, smallest first, then by name.
 fn load(op: Op, io: Io, gpa: mem.Allocator) ![]Input {
-    // ziglint-ignore: Z011 -- 0.16 has no Allocator.print
-    const path = try std.fmt.allocPrint(gpa, corpus ++ "/{s}", .{op.dir});
+    const path = try gpa.print(corpus ++ "/{s}", .{op.dir});
     var dir = Io.Dir.cwd().openDir(io, path, .{ .iterate = true }) catch |err| {
         std.debug.print("bench-{s}: open {s}: {t} (run `just bench-corpus`)\n", .{ impl, path, err });
         return err;

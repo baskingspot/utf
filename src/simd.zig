@@ -27,7 +27,6 @@ const builtin = @import("builtin");
 const testing = std.testing;
 const assert = std.debug.assert;
 const x86 = std.Target.x86;
-const compat = @import("compat.zig");
 
 pub const Isa = enum { avx512, avx2, sse, neon, generic };
 
@@ -263,7 +262,7 @@ fn prevMask(comptime n: usize, comptime k: usize) [n]i32 {
 /// Lane i of `v` as bit i of an integer. Two cases build the mask from the
 /// lanes instead of a `@bitCast`: big-endian targets, where the cast orders
 /// the bits differently depending on how the vector was made (seen on
-/// aarch64_be with Zig 0.16), and fewer than 8 lanes (or a count that is not
+/// aarch64_be), and fewer than 8 lanes (or a count that is not
 /// a multiple of 8) on the self-hosted backends, where the cast can leave
 /// bits set above the last lane (seen on x86_64 for 2 and 4 lanes after `!`
 /// or a 64-bit compare). NEON has no `pmovmskb`: LLVM lowers the cast with an
@@ -605,7 +604,7 @@ pub inline fn shuffleLanes(data: anytype, idx: @TypeOf(data)) @TypeOf(data) {
 /// (`vpcompressb/w/d`). Byte and 16-bit lanes need VBMI2.
 pub inline fn compress(v: anytype, keep: @Int(.unsigned, @typeInfo(@TypeOf(v)).vector.len)) @TypeOf(v) {
     comptime assert(isa == .avx512 and llvm);
-    const m: @Vector(@typeInfo(@TypeOf(v)).vector.len, compat.MaskLane) = @bitCast(keep);
+    const m: @Vector(@typeInfo(@TypeOf(v)).vector.len, u1) = @bitCast(keep);
     return switch (@TypeOf(v)) {
         @Vector(64, u8) => @"llvm.x86.avx512.mask.compress.v64i8"(v, @splat(0), m),
         @Vector(32, u16) => @"llvm.x86.avx512.mask.compress.v32i16"(v, @splat(0), m),
@@ -742,28 +741,28 @@ extern fn @"llvm.x86.bmi.pdep.64"(u64, u64) callconv(llvm_cc) u64;
 extern fn @"llvm.masked.load.v64i8.p0"(
     *const anyopaque,
     u32,
-    @Vector(64, compat.MaskLane),
+    @Vector(64, u1),
     @Vector(64, u8),
 ) callconv(llvm_cc) @Vector(64, u8);
-extern fn @"llvm.masked.load.v32i16.p0"(*const anyopaque, u32, @Vector(32, compat.MaskLane), W32) callconv(llvm_cc) W32;
-extern fn @"llvm.masked.load.v16i32.p0"(*const anyopaque, u32, @Vector(16, compat.MaskLane), D16) callconv(llvm_cc) D16;
+extern fn @"llvm.masked.load.v32i16.p0"(*const anyopaque, u32, @Vector(32, u1), W32) callconv(llvm_cc) W32;
+extern fn @"llvm.masked.load.v16i32.p0"(*const anyopaque, u32, @Vector(16, u1), D16) callconv(llvm_cc) D16;
 extern fn @"llvm.masked.store.v64i8.p0"(
     @Vector(64, u8),
     *anyopaque,
     u32,
-    @Vector(64, compat.MaskLane),
+    @Vector(64, u1),
 ) callconv(llvm_cc) void;
-extern fn @"llvm.masked.store.v32i16.p0"(W32, *anyopaque, u32, @Vector(32, compat.MaskLane)) callconv(llvm_cc) void;
-extern fn @"llvm.masked.store.v16i32.p0"(D16, *anyopaque, u32, @Vector(16, compat.MaskLane)) callconv(llvm_cc) void;
+extern fn @"llvm.masked.store.v32i16.p0"(W32, *anyopaque, u32, @Vector(32, u1)) callconv(llvm_cc) void;
+extern fn @"llvm.masked.store.v16i32.p0"(D16, *anyopaque, u32, @Vector(16, u1)) callconv(llvm_cc) void;
 extern fn @"llvm.x86.avx512.mask.compress.v64i8"(
     @Vector(64, u8),
     @Vector(64, u8),
-    @Vector(64, compat.MaskLane),
+    @Vector(64, u1),
 ) callconv(llvm_cc) @Vector(64, u8);
 const W32 = @Vector(32, u16);
 const D16 = @Vector(16, u32);
-extern fn @"llvm.x86.avx512.mask.compress.v32i16"(W32, W32, @Vector(32, compat.MaskLane)) callconv(llvm_cc) W32;
-extern fn @"llvm.x86.avx512.mask.compress.v16i32"(D16, D16, @Vector(16, compat.MaskLane)) callconv(llvm_cc) D16;
+extern fn @"llvm.x86.avx512.mask.compress.v32i16"(W32, W32, @Vector(32, u1)) callconv(llvm_cc) W32;
+extern fn @"llvm.x86.avx512.mask.compress.v16i32"(D16, D16, @Vector(16, u1)) callconv(llvm_cc) D16;
 extern fn @"llvm.x86.avx512.permvar.qi.512"(@Vector(64, u8), @Vector(64, u8)) callconv(llvm_cc) @Vector(64, u8);
 extern fn @"llvm.x86.avx512.vpermi2var.qi.512"(
     @Vector(64, u8),

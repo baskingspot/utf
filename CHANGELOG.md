@@ -5,6 +5,11 @@ All notable changes to utf are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- Zig 0.16 support: `utf` requires Zig 0.17, `minimum_zig_version` is `0.17.0`, the flake has no `zig-old` dev shell, and CI has no 0.16 lane.
+- The private `src/compat.zig` and `bench/compat.zig` shims that kept the 0.16 build compiling: the code now uses Zig 0.17's `field_names`, `decl_names`, `param_types`, `@splat`, and `@backingInt` directly. Nothing changes in the API.
+
 ## [0.2.4] - 2026-11-05
 
 ### Added

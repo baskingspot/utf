@@ -1,9 +1,6 @@
-# The full gate runs on the default shell, the current stable Zig. The
-# compatibility lane has to compile and pass the suite on the previous one.
+# The full gate runs on the default shell, Zig 0.17.
 jobs:
   - recipe: ci
-  - recipe: check
-    shell: zig-old
   # Runtime dispatch, which only a generic x86-64 build takes: the tests and
   # the oracle built for the baseline CPU, on an x86-64 runner.
   - recipe: check-dispatch
