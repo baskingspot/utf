@@ -674,7 +674,7 @@ test "the replacing conversion matches std.unicode.fmtUtf8 on random bytes" {
         const s = src[0..r.uintAtMost(usize, src.len)];
         for (s) |*b| b.* = pool[r.uintLessThan(usize, pool.len)];
         const n = utf8ToUtf32Replacing(s, &got);
-        const want = try std.fmt.bufPrint(&text, "{f}", .{std.unicode.fmtUtf8(s)});
+        const want = try std.mem.print(&text, "{f}", .{std.unicode.fmtUtf8(s)});
         var it = std.unicode.Utf8View.initUnchecked(want).iterator();
         for (got[0..n]) |cp| try testing.expectEqual(cp, it.nextCodepoint() orelse return error.TooLong);
         try testing.expectEqual(null, it.nextCodepoint());

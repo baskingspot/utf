@@ -20,19 +20,18 @@ The repository lives at `baskingspot/utf` on GitHub, where the workflows under
 
 ## Environment
 
-Zig 0.16 and 0.17. The flake is the tool contract, from `baskingspot/nix`:
-`nix develop` is the current stable, Zig 0.17, and `nix develop .#zig-old` is
-Zig 0.16. Both provide Zig, `ziglint-0-16`, the docs tools, and the base tools,
-and nothing comes from the system PATH. The justfile is the command interface:
-`just test`, `just check`, `just lint`, `just ci`. Run `just fmt` before you
-commit. CI runs `just ci` on the default shell, `just check` on `zig-old`, and
-`just check-dispatch` on x86-64.
+Zig 0.17. The flake is the tool contract, from `baskingspot/nix`:
+`nix develop` is Zig 0.17, and provides Zig, `ziglint-0-17`, the docs tools, and
+the base tools, and nothing comes from the system PATH. The justfile is the
+command interface: `just test`, `just check`, `just lint`, `just ci`. Run
+`just fmt` before you commit. CI runs `just ci`, `just check-dispatch` on
+x86-64, and `just check` on the aarch64 runners.
 
-Version shims live in `src/compat.zig`. Do not write `@intFromEnum`,
-`@enumFromInt`, or `**` outside it: 0.17's `zig fmt` migrates the first two,
-and 0.17 removed the third. The `// zig fmt: off` block keeps a 0.17 format
-from breaking the 0.16 build. Lint with `ziglint-0-16`, which targets the 0.16
-std, so 0.17-only deprecations do not fire while 0.16 is supported.
+Write Zig 0.17's names: `zig fmt` migrates `@intFromEnum` and `@enumFromInt`
+to `@backingInt` and `@fromBackingInt`, and the language has `@splat` for a
+repeated array, not `**`. `@typeInfo` gives a struct's `field_names`,
+`field_types`, and `decl_names`, and a function's `param_types`. Lint with
+`ziglint-0-17`, which targets the std it ships with, so 0.17 deprecations fire.
 
 Tests run under testingx, the org's test runner, a lazy dependency. Every
 `addTest` carries `.test_runner = .{ .path = dep.path("src/runner.zig"), .mode = .simple }`;

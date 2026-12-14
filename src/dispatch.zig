@@ -20,7 +20,6 @@
 //! before; `-Ddispatch` overrides. aarch64 always chooses at comptime.
 
 const std = @import("std");
-const compat = @import("compat.zig");
 const builtin = @import("builtin");
 const assert = std.debug.assert;
 const simd = @import("simd.zig");
@@ -76,7 +75,7 @@ pub inline fn call(
         .main => {
             var w: [6]usize = undefined;
             comptime var i = 0;
-            inline for (comptime compat.paramTypes(@typeInfo(@TypeOf(f)).@"fn"), 0..) |p, k| {
+            inline for (comptime @typeInfo(@TypeOf(f)).@"fn".param_types, 0..) |p, k| {
                 i += toWords(p.?, &args[k], w[i..]);
             }
             const S = Slot(src, f);
@@ -161,7 +160,7 @@ const tight = role != .off;
 
 fn RetAs(comptime R: type, comptime t: bool) type {
     if (R == void or R == bool or R == usize) return R;
-    if (@typeInfo(R) == .@"struct" and compat.fieldCount(@typeInfo(R).@"struct") == 3 and !t) {
+    if (@typeInfo(R) == .@"struct" and @typeInfo(R).@"struct".field_names.len == 3 and !t) {
         return @Int(.unsigned, 3 * @bitSizeOf(usize));
     }
     return Words;
@@ -182,7 +181,7 @@ fn Entry(comptime f: anytype) type {
 inline fn argsFromWords(comptime f: anytype, w: [6]usize) std.meta.ArgsTuple(@TypeOf(f)) {
     var args: std.meta.ArgsTuple(@TypeOf(f)) = undefined;
     comptime var i = 0;
-    inline for (comptime compat.paramTypes(@typeInfo(@TypeOf(f)).@"fn"), 0..) |p, k| {
+    inline for (comptime @typeInfo(@TypeOf(f)).@"fn".param_types, 0..) |p, k| {
         args[k] = argFromWords(p.?, w[i..]);
         i += comptime wordCount(p.?);
     }
@@ -212,9 +211,9 @@ fn fieldBits(comptime T: type) usize {
     const s = @typeInfo(T).@"struct";
     if (s.layout == .@"packed") return @bitSizeOf(T);
     var bits: usize = 0;
-    const count = comptime compat.fieldCount(s);
-    inline for (0..count) |i| bits += switch (@typeInfo(compat.FieldType(s, i))) {
-        .int, .@"enum", .bool => @bitSizeOf(compat.FieldType(s, i)),
+    const count = comptime s.field_names.len;
+    inline for (0..count) |i| bits += switch (@typeInfo(s.field_types[i])) {
+        .int, .@"enum", .bool => @bitSizeOf(s.field_types[i]),
         else => @bitSizeOf(usize) + 1,
     };
     return bits;
@@ -253,10 +252,10 @@ inline fn toWord(x: anytype) usize {
     // A struct of scalars, field by field from the low bits.
     var w: usize = 0;
     comptime var at = 0;
-    const count = comptime compat.fieldCount(s);
+    const count = comptime s.field_names.len;
     inline for (0..count) |i| {
-        const name = comptime compat.fieldName(s, i);
-        const field_t = comptime compat.FieldType(s, i);
+        const name = comptime s.field_names[i];
+        const field_t = comptime s.field_types[i];
         w |= scalarWord(@field(x, name)) << at;
         at += @bitSizeOf(field_t);
     }
@@ -268,7 +267,7 @@ inline fn scalarWord(x: anytype) usize {
     return switch (@typeInfo(T)) {
         .pointer => @intFromPtr(x),
         .bool => @intFromBool(x),
-        .@"enum" => @intCast(compat.enumToInt(x)),
+        .@"enum" => @intCast(@backingInt(x)),
         .int => |n| @as(@Int(.unsigned, @bitSizeOf(usize)), @as(@Int(.unsigned, n.bits), @bitCast(x))),
         .@"struct" => @as(@Int(.unsigned, @bitSizeOf(T)), @bitCast(x)),
         else => @compileError("dispatch: no word for " ++ @typeName(T)),
@@ -282,10 +281,10 @@ inline fn fromWord(comptime T: type, w: usize) T {
     };
     var x: T = undefined;
     comptime var at = 0;
-    const count = comptime compat.fieldCount(s);
+    const count = comptime s.field_names.len;
     inline for (0..count) |i| {
-        const name = comptime compat.fieldName(s, i);
-        const field_t = comptime compat.FieldType(s, i);
+        const name = comptime s.field_names[i];
+        const field_t = comptime s.field_types[i];
         @field(x, name) = scalarFromWord(field_t, w >> at & ((1 << @bitSizeOf(field_t)) - 1));
         at += @bitSizeOf(field_t);
     }
@@ -296,7 +295,7 @@ inline fn scalarFromWord(comptime T: type, w: usize) T {
     return switch (@typeInfo(T)) {
         .pointer => @ptrFromInt(w),
         .bool => w != 0,
-        .@"enum" => compat.enumFromInt(T, w),
+        .@"enum" => @fromBackingInt(@intCast(w)),
         .int => |n| @bitCast(@as(@Int(.unsigned, n.bits), @truncate(w))),
         .@"struct" => @bitCast(@as(@Int(.unsigned, @bitSizeOf(T)), @truncate(w))),
         else => @compileError("dispatch: no word for " ++ @typeName(T)),
@@ -362,13 +361,13 @@ inline fn toResultAs(comptime t: bool, r: anytype) RetAs(@TypeOf(r), t) {
     if (W == R) return r;
     return switch (@typeInfo(R)) {
         .@"struct" => |s| blk: {
-            const count = comptime compat.fieldCount(s);
+            const count = comptime s.field_names.len;
             if (count > 3) @compileError("dispatch: more than three fields in " ++ @typeName(R));
             if (count == 3 and @bitSizeOf(W) < 3 * @bitSizeOf(usize)) {
                 comptime checkTight(s);
-                const tag = toWord(@field(r, compat.fieldName(s, 0)));
-                const first = @field(r, compat.fieldName(s, 1));
-                const second = @field(r, compat.fieldName(s, 2));
+                const tag = toWord(@field(r, s.field_names[0]));
+                const first = @field(r, s.field_names[1]);
+                const second = @field(r, s.field_names[2]);
                 const high = @as(W, first) << @bitSizeOf(usize);
                 // The first enum value (`none`) says the two words are
                 // equal: the low word is zero, as a two-field result's tag
@@ -382,7 +381,7 @@ inline fn toResultAs(comptime t: bool, r: anytype) RetAs(@TypeOf(r), t) {
             }
             var w: W = 0;
             inline for (0..count) |k| {
-                const name = comptime compat.fieldName(s, k);
+                const name = comptime s.field_names[k];
                 w |= @as(W, toWord(@field(r, name))) << (@bitSizeOf(usize) * k);
             }
             break :blk w;
@@ -397,19 +396,19 @@ inline fn fromWordsAs(comptime R: type, comptime t: bool, w: RetAs(R, t)) R {
     return switch (@typeInfo(R)) {
         .@"struct" => |s| blk: {
             var r: R = undefined;
-            const count = comptime compat.fieldCount(s);
+            const count = comptime s.field_names.len;
             if (count == 3 and @bitSizeOf(W) < 3 * @bitSizeOf(usize)) {
                 comptime checkTight(s);
                 const low: usize = @truncate(w);
                 const first: usize = @truncate(w >> @bitSizeOf(usize));
-                @field(r, compat.fieldName(s, 0)) = fromWord(compat.FieldType(s, 0), low & 0xFF);
-                @field(r, compat.fieldName(s, 1)) = first;
-                @field(r, compat.fieldName(s, 2)) = if (low & 0xFF == 0) first else low >> 8;
+                @field(r, s.field_names[0]) = fromWord(s.field_types[0], low & 0xFF);
+                @field(r, s.field_names[1]) = first;
+                @field(r, s.field_names[2]) = if (low & 0xFF == 0) first else low >> 8;
                 break :blk r;
             }
             inline for (0..count) |k| {
-                const name = comptime compat.fieldName(s, k);
-                const field_t = comptime compat.FieldType(s, k);
+                const name = comptime s.field_names[k];
+                const field_t = comptime s.field_types[k];
                 @field(r, name) = fromWord(field_t, @truncate(w >> (@bitSizeOf(usize) * k)));
             }
             break :blk r;
@@ -423,8 +422,8 @@ inline fn fromWordsAs(comptime R: type, comptime t: bool, w: RetAs(R, t)) R {
 /// 64-bit target (`tight`).
 fn checkTight(comptime s: std.builtin.Type.Struct) void {
     const ok = @bitSizeOf(usize) == 64 and
-        @typeInfo(compat.FieldType(s, 0)) == .@"enum" and @bitSizeOf(compat.FieldType(s, 0)) <= 8 and
-        compat.FieldType(s, 1) == usize and compat.FieldType(s, 2) == usize;
+        @typeInfo(s.field_types[0]) == .@"enum" and @bitSizeOf(s.field_types[0]) <= 8 and
+        s.field_types[1] == usize and s.field_types[2] == usize;
     if (!ok) @compileError("dispatch: three fields cross only as an enum of a byte and two usize, on 64-bit targets");
 }
 
@@ -457,8 +456,7 @@ fn forwardPanic(msg: []const u8, ret_addr: ?usize) noreturn {
 }
 
 fn panicEntry(ptr: [*]const u8, len: usize, ret_addr: usize) callconv(.c) noreturn {
-    // ziglint-ignore: Z011 -- 0.16 has no std.lang
-    std.builtin.panic.call(ptr[0..len], ret_addr);
+    std.lang.panic.call(ptr[0..len], ret_addr);
 }
 
 comptime {
@@ -477,7 +475,7 @@ comptime {
 }
 
 fn referenceAll(comptime T: type) void {
-    inline for (comptime compat.declNames(@typeInfo(T).@"struct")) |name| {
+    inline for (comptime @typeInfo(T).@"struct".decl_names) |name| {
         const x = @field(T, name);
         switch (@typeInfo(@TypeOf(x))) {
             .@"fn" => |info| if (!info.is_generic) {
@@ -504,14 +502,14 @@ const pin = builtin.is_test and options.pin;
 pub inline fn level() Isa {
     if (pin) return pinned;
     const c = cached.load(.monotonic);
-    if (c != 0) return compat.enumFromInt(Isa, c - 1);
+    if (c != 0) return @fromBackingInt(@intCast(c - 1));
     return init();
 }
 
 noinline fn init() Isa {
     @branchHint(.cold);
     const l = best(detect());
-    cached.store(compat.enumToInt(l) + 1, .monotonic);
+    cached.store(@backingInt(l) + 1, .monotonic);
     return l;
 }
 
@@ -555,31 +553,31 @@ fn detectX86() std.Target.Cpu.Feature.Set {
     const max = cpuid(0, 0)[0];
     const l1 = cpuid(1, 0);
     for (leaf1_ecx) |b| {
-        if (l1[2] >> b[1] & 1 != 0) set.addFeature(compat.enumToInt(b[0]));
+        if (l1[2] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
     }
     if (max >= 7) {
         const l7 = cpuid(7, 0);
         for (leaf7_ebx) |b| {
-            if (l7[1] >> b[1] & 1 != 0) set.addFeature(compat.enumToInt(b[0]));
+            if (l7[1] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
         }
         for (leaf7_ecx) |b| {
-            if (l7[2] >> b[1] & 1 != 0) set.addFeature(compat.enumToInt(b[0]));
+            if (l7[2] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
         }
     }
     if (cpuid(0x80000000, 0)[0] >= 0x80000001) {
         const e1 = cpuid(0x80000001, 0);
-        if (e1[2] & 1 != 0) set.addFeature(compat.enumToInt(x86.Feature.sahf));
-        if (e1[2] >> 5 & 1 != 0) set.addFeature(compat.enumToInt(x86.Feature.lzcnt));
+        if (e1[2] & 1 != 0) set.addFeature(@backingInt(x86.Feature.sahf));
+        if (e1[2] >> 5 & 1 != 0) set.addFeature(@backingInt(x86.Feature.lzcnt));
     }
     // XCR0: SSE and AVX state (bits 1, 2); AVX-512 opmask and upper ZMM
     // state (bits 5, 6, 7). Readable only when the OS set OSXSAVE.
     const xcr0: u32 = if (l1[2] >> 27 & 1 != 0) xgetbv() else 0;
     if (xcr0 & 0x6 != 0x6) {
-        for ([_]x86.Feature{ .avx, .avx2, .fma, .f16c }) |f| set.removeFeature(compat.enumToInt(f));
+        for ([_]x86.Feature{ .avx, .avx2, .fma, .f16c }) |f| set.removeFeature(@backingInt(f));
     }
     if (xcr0 & 0xE6 != 0xE6) {
         for (simd.tiers[0].need) |f| {
-            if (std.mem.startsWith(u8, @tagName(f), "avx512")) set.removeFeature(compat.enumToInt(f));
+            if (std.mem.startsWith(u8, @tagName(f), "avx512")) set.removeFeature(@backingInt(f));
         }
     }
     return set;

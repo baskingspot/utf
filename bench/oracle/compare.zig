@@ -35,7 +35,6 @@
 //! than simdutf's forgiving one.
 
 const std = @import("std");
-const compat = @import("compat");
 const mem = std.mem;
 const Io = std.Io;
 const Random = std.Random;
@@ -149,7 +148,7 @@ fn base64Option(comptime T: type, comptime o: Base64) u8 {
         (if (v.padding) .url_with_padding else .url)
     else
         (if (v.padding) .default else .default_no_padding);
-    return compat.enumToInt(format);
+    return @backingInt(format);
 }
 
 fn base64Label(comptime o: Base64) []const u8 {
@@ -170,7 +169,7 @@ fn check(comptime ns: []const u8, comptime name: []const u8, op: Oracle.Op, comp
     const label = ns ++ "." ++ name ++ comptime base64Label(extra.base64) ++ suffix;
     if (!has(ns, name)) return .{ .name = label, .op = op, .run = null };
     const f = @field(@field(utf, ns), name);
-    const params = comptime compat.paramTypes(@typeInfo(@TypeOf(f)).@"fn");
+    const params = comptime @typeInfo(@TypeOf(f)).@"fn".param_types;
     const run = struct {
         fn run(in: []align(16) const u8, out: []align(16) u8) Got {
             if (params.len == 3) {
@@ -529,8 +528,8 @@ const Runner = struct {
                     .skipped => st.skipped += 1,
                     .agree, .disagree => {
                         st.compared += 1;
-                        const e = compat.enumToInt(resp.err);
-                        st.kinds[if (e < st.kinds.len) e else compat.enumToInt(Oracle.Error.other)] += 1;
+                        const e = @backingInt(resp.err);
+                        st.kinds[if (e < st.kinds.len) e else @backingInt(Oracle.Error.other)] += 1;
                     },
                 }
                 if (verdict != .disagree) continue;
@@ -649,7 +648,7 @@ const Runner = struct {
             });
             try w.writeAll("\n         simdutf said:");
             for (st.kinds, 0..) |count, i| {
-                if (count != 0) try w.print(" {t}={d}", .{ compat.enumFromInt(Oracle.Error, @intCast(i)), count });
+                if (count != 0) try w.print(" {t}={d}", .{ @as(Oracle.Error, @fromBackingInt(@intCast(i))), count });
             }
             try w.writeAll("\n");
         }
