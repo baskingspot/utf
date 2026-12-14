@@ -91,7 +91,7 @@ fn addDispatch(
     b: *std.Build,
     mod: *std.Build.Module,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     enabled: bool,
 ) void {
     const x86_64 = target.result.cpu.arch == .x86_64;
@@ -154,10 +154,7 @@ fn addDispatch(
                 .pic = true,
                 // Every call into an object is a call more than the kernel
                 // inline; no frame setup on top of it.
-                .omit_frame_pointer = if (comptime @hasField(std.builtin.OptimizeMode, "debug"))
-                    (if (optimize == .debug) null else true)
-                else
-                    (if (optimize == .Debug) null else true),
+                .omit_frame_pointer = if (optimize == .debug) null else true,
                 .imports = &.{.{ .name = "dispatch_options", .module = kernel_options.createModule() }},
             }),
             // The kernels' byte shuffles are LLVM intrinsics.

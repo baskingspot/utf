@@ -141,7 +141,7 @@ const llvm = builtin.zig_backend == .stage2_llvm;
 /// value, as the signature has it, and is already the C convention on every
 /// other x86-64 OS, where nothing changes. Elsewhere, the C convention
 /// passes vectors by value on every OS.
-pub const llvm_cc: std.builtin.CallingConvention = if (builtin.cpu.arch == .x86_64) .{ .x86_64_sysv = .{} } else .c;
+pub const llvm_cc: std.lang.CallingConvention = if (builtin.cpu.arch == .x86_64) .{ .x86_64_sysv = .{} } else .c;
 
 extern fn @"llvm.x86.ssse3.pshuf.b.128"(@Vector(16, u8), @Vector(16, u8)) callconv(llvm_cc) @Vector(16, u8);
 extern fn @"llvm.x86.avx2.pshuf.b"(@Vector(32, u8), @Vector(32, u8)) callconv(llvm_cc) @Vector(32, u8);
