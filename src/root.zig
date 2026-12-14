@@ -1,6 +1,7 @@
 //! SIMD Unicode validation and transcoding, plus base64, in Zig with no C.
 
 const std = @import("std");
+const testing = std.testing;
 const result = @import("result.zig");
 
 pub const Error = result.Error;
@@ -15,7 +16,7 @@ pub const base64 = @import("base64.zig");
 pub const validate = @import("validate.zig");
 
 test {
-    std.testing.refAllDecls(@This());
+    testing.refAllDecls(@This());
     _ = @import("simd.zig");
     _ = @import("dispatch.zig");
     _ = @import("bmp.zig");

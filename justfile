@@ -36,10 +36,11 @@ test:
     zig build test --summary all
     zig build test -Doptimize=ReleaseSafe --summary all
 
-[doc("Lint Zig, Go, Nix, Markdown, the workflows, and this justfile: ziglint, zig fmt, gofmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
+[doc("Lint Zig, Go, Nix, Markdown, the workflows, and this justfile: ziglint, baskingspot-lint, zig fmt, gofmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:
     ziglint-0-16
+    baskingspot-lint src
     zig fmt --check src build docs/examples build.zig build.zig.zon bench/build.zig bench/build.zig.zon bench/compat.zig bench/zig bench/oracle
     test -z "$(gofmt -l bench/go)"
     nix fmt -- --ci

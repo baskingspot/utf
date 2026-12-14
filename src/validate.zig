@@ -14,6 +14,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const testing = std.testing;
+const assert = std.debug.assert;
 const simd = @import("simd.zig");
 const dispatch = @import("dispatch.zig");
 const scalar = @import("scalar.zig");
@@ -263,8 +264,8 @@ inline fn isAsciiShort(s: []const u8) bool {
 /// the test.
 inline fn highMask(s: []const u8) u64 {
     const len = s.len;
-    std.debug.assert(len >= 16);
-    std.debug.assert(len <= 64);
+    assert(len >= 16);
+    assert(len <= 64);
     const W = if (simd.width >= 32) 32 else 16;
     const V = @Vector(W, u8);
     const k: V = @splat(0x80);
@@ -711,8 +712,8 @@ inline fn surrogateKey(comptime endian: std.builtin.Endian, block: anytype) @Typ
 /// a short input more than the test.
 inline fn shortHasSurrogate(comptime endian: std.builtin.Endian, units: []const u16) bool {
     const len = units.len;
-    std.debug.assert(len >= 8);
-    std.debug.assert(len < n16);
+    assert(len >= 8);
+    assert(len < n16);
     const V = @Vector(8, u16);
     const first: V = @as(*align(1) const V, @ptrCast(units[0..8])).*;
     const last: V = @as(*align(1) const V, @ptrCast(units[len - 8 ..][0..8])).*;

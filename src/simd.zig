@@ -25,6 +25,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const testing = std.testing;
+const assert = std.debug.assert;
 const x86 = std.Target.x86;
 const compat = @import("compat.zig");
 
@@ -63,8 +64,13 @@ pub fn isaOf(cpu: std.Target.Cpu) Isa {
 pub const Tier = struct {
     isa: Isa,
     model: *const std.Target.Cpu.Model,
-    add: []const x86.Feature = &.{},
+    add: []const x86.Feature,
     need: []const x86.Feature,
+
+    /// A tier of `model`'s own features, nothing added on top: `add` is empty.
+    pub fn init(level: Isa, model: *const std.Target.Cpu.Model, need: []const x86.Feature) Tier {
+        return .{ .isa = level, .model = model, .add = &.{}, .need = need };
+    }
 };
 
 const v2: []const x86.Feature = &.{ .cx16, .popcnt, .sahf, .sse3, .sse4_1, .sse4_2, .ssse3 };
@@ -78,8 +84,8 @@ const avx512_ext: []const x86.Feature = &.{ .avx512vbmi, .avx512vbmi2, .avx512bi
 /// Every tier, best first.
 pub const tiers = [_]Tier{
     .{ .isa = .avx512, .model = &x86.cpu.x86_64_v4, .add = avx512_ext, .need = v4 ++ avx512_ext },
-    .{ .isa = .avx2, .model = &x86.cpu.x86_64_v3, .need = v3 },
-    .{ .isa = .sse, .model = &x86.cpu.x86_64_v2, .need = v2 },
+    Tier.init(.avx2, &x86.cpu.x86_64_v3, v3),
+    Tier.init(.sse, &x86.cpu.x86_64_v2, v2),
 };
 
 /// The tiers better than `base`, the ISA a build gets at comptime: the ones
@@ -149,7 +155,7 @@ extern fn @"llvm.aarch64.neon.addp.v16i8"(@Vector(16, u8), @Vector(16, u8)) call
 /// unspecified byte. One `pshufb` or `tbl` per register.
 pub inline fn lookup16(table: [16]u8, idx: anytype) @TypeOf(idx) {
     const n = @typeInfo(@TypeOf(idx)).vector.len;
-    comptime std.debug.assert(n % 16 == 0);
+    comptime assert(n % 16 == 0);
     const t: @Vector(16, u8) = table;
     const Native = switch (isa) {
         .avx512 => if (n % 64 == 0) 64 else if (n % 32 == 0) 32 else 16,
@@ -307,7 +313,7 @@ pub inline fn load(comptime T: type, src: []const T) Block(T) {
 /// validation itself on short inputs.
 pub inline fn loadPartial(comptime T: type, src: []const T) Block(T) {
     const s = std.mem.sliceAsBytes(src);
-    std.debug.assert(s.len < block_len);
+    assert(s.len < block_len);
     const full = s.len / 16;
     const z: @Vector(16, u8) = @splat(0);
     const t = tail16(s[full * 16 ..]);
@@ -395,7 +401,7 @@ pub inline fn storeVolatile(dst: anytype, v: anytype) void {
 /// The low `n` bits of an `M` set, all of them for `n` from its width up to
 /// 255: one `bzhi` with BMI2.
 pub inline fn lowBits(comptime M: type, n: usize) M {
-    std.debug.assert(n < 256);
+    assert(n < 256);
     if (has_bmi2 and llvm and @bitSizeOf(M) <= 64) {
         const k: u64 = n & 0xFF;
         if (@bitSizeOf(M) == 64) return @"llvm.x86.bmi.bzhi.64"(~@as(u64, 0), k);
@@ -425,7 +431,7 @@ inline fn restOnPage(addr: usize, len: usize) bool {
 /// `loadTail` avoids that.
 pub inline fn loadShort(comptime T: type, src: []const T) Block(T) {
     const len = src.len * @sizeOf(T);
-    std.debug.assert(len <= block_len);
+    assert(len <= block_len);
     if (!has_masked) return if (len == block_len) load(T, src) else loadPartial(T, src);
     // The pointer of an empty slice may be anything.
     if (len == 0) return @splat(0);
@@ -477,7 +483,7 @@ inline fn maskedStore(v: anytype, ptr: *anyopaque, mask: @Vector(@typeInfo(@Type
 /// time of short base64 calls (docs/slop/results/base64-20261031.md).
 pub inline fn loadTail(src: []const u8, start: usize, end: usize) Block(u8) {
     const n = end - start;
-    std.debug.assert(n < block_len);
+    assert(n < block_len);
     if (n == 0) return @splat(0);
     if (has_vbmi and llvm and end >= block_len) {
         const iota = std.simd.iota(u8, 64);
@@ -500,9 +506,9 @@ pub inline fn storePartial(dst: anytype, v: anytype, n: usize) void {
     const T = @typeInfo(@TypeOf(v)).vector.child;
     const lanes = @typeInfo(@TypeOf(v)).vector.len;
     const size = lanes * @sizeOf(T);
-    comptime std.debug.assert(size == 16 or size == 32 or size == 64);
-    comptime std.debug.assert(@typeInfo(@TypeOf(dst.ptr)).pointer.child == T);
-    std.debug.assert(@min(n, lanes) <= dst.len);
+    comptime assert(size == 16 or size == 32 or size == 64);
+    comptime assert(@typeInfo(@TypeOf(dst.ptr)).pointer.child == T);
+    assert(@min(n, lanes) <= dst.len);
     if (has_masked and size == 64) {
         const addr = @intFromPtr(dst.ptr);
         const M = @Int(.unsigned, lanes);
@@ -567,7 +573,7 @@ inline fn storeBytes(d: []u8, v: anytype) void {
 /// bytes, so one AVX2 `vpshufb` packs two groups of `data` at once.
 pub inline fn shuffleLanes(data: anytype, idx: @TypeOf(data)) @TypeOf(data) {
     const n = @typeInfo(@TypeOf(data)).vector.len;
-    comptime std.debug.assert(@typeInfo(@TypeOf(data)).vector.child == u8 and n % 16 == 0);
+    comptime assert(@typeInfo(@TypeOf(data)).vector.child == u8 and n % 16 == 0);
     const d: [n]u8 = data;
     const in: [n]u8 = idx;
     var out: [n]u8 = undefined;
@@ -598,7 +604,7 @@ pub inline fn shuffleLanes(data: anytype, idx: @TypeOf(data)) @TypeOf(data) {
 /// The lanes of `v` that `keep` selects, in order, then zeros
 /// (`vpcompressb/w/d`). Byte and 16-bit lanes need VBMI2.
 pub inline fn compress(v: anytype, keep: @Int(.unsigned, @typeInfo(@TypeOf(v)).vector.len)) @TypeOf(v) {
-    comptime std.debug.assert(isa == .avx512 and llvm);
+    comptime assert(isa == .avx512 and llvm);
     const m: @Vector(@typeInfo(@TypeOf(v)).vector.len, compat.MaskLane) = @bitCast(keep);
     return switch (@TypeOf(v)) {
         @Vector(64, u8) => @"llvm.x86.avx512.mask.compress.v64i8"(v, @splat(0), m),
@@ -610,7 +616,7 @@ pub inline fn compress(v: anytype, keep: @Int(.unsigned, @typeInfo(@TypeOf(v)).v
 
 /// `table[idx[i] % 64]` (`vpermb`).
 pub inline fn permute(table: @Vector(64, u8), idx: @Vector(64, u8)) @Vector(64, u8) {
-    comptime std.debug.assert(has_vbmi and llvm);
+    comptime assert(has_vbmi and llvm);
     return @"llvm.x86.avx512.permvar.qi.512"(table, idx);
 }
 
@@ -619,10 +625,10 @@ pub inline fn permute(table: @Vector(64, u8), idx: @Vector(64, u8)) @Vector(64, 
 /// LLVM picks `vpermt2b/d` instead when the table is the register to
 /// overwrite.
 pub inline fn permute2(lo: anytype, idx: @TypeOf(lo), hi: @TypeOf(lo)) @TypeOf(lo) {
-    comptime std.debug.assert(isa == .avx512 and llvm);
+    comptime assert(isa == .avx512 and llvm);
     return switch (@TypeOf(lo)) {
         @Vector(64, u8) => blk: {
-            comptime std.debug.assert(has_vbmi);
+            comptime assert(has_vbmi);
             break :blk @"llvm.x86.avx512.vpermi2var.qi.512"(lo, idx, hi);
         },
         @Vector(16, u32) => @"llvm.x86.avx512.vpermi2var.d.512"(lo, idx, hi),
@@ -633,19 +639,19 @@ pub inline fn permute2(lo: anytype, idx: @TypeOf(lo), hi: @TypeOf(lo)) @TypeOf(l
 /// Byte i of each 64-bit lane of `data`, from bit `ctrl[i] % 64` up,
 /// wrapping (`vpmultishiftqb`, VBMI).
 pub inline fn multishift(ctrl: @Vector(64, u8), data: @Vector(64, u8)) @Vector(64, u8) {
-    comptime std.debug.assert(has_vbmi and llvm);
+    comptime assert(has_vbmi and llvm);
     return @"llvm.x86.avx512.pmultishift.qb.512"(ctrl, data);
 }
 
 /// The bits of `x` where `mask` has a one, packed into the low bits (`pext`).
 pub inline fn pext(x: u64, mask: u64) u64 {
-    comptime std.debug.assert(has_bmi2 and llvm);
+    comptime assert(has_bmi2 and llvm);
     return @"llvm.x86.bmi.pext.64"(x, mask);
 }
 
 /// The low bits of `x` spread to where `mask` has a one (`pdep`).
 pub inline fn pdep(x: u64, mask: u64) u64 {
-    comptime std.debug.assert(has_bmi2 and llvm);
+    comptime assert(has_bmi2 and llvm);
     return @"llvm.x86.bmi.pdep.64"(x, mask);
 }
 
@@ -655,7 +661,7 @@ pub inline fn pdep(x: u64, mask: u64) u64 {
 /// their per-128-bit lane order: a truncation masks each lane first.
 pub inline fn narrow(comptime To: type, v: anytype) @Vector(@typeInfo(@TypeOf(v)).vector.len, To) {
     const n = @typeInfo(@TypeOf(v)).vector.len;
-    comptime std.debug.assert(@typeInfo(@TypeOf(v)).vector.child == u32);
+    comptime assert(@typeInfo(@TypeOf(v)).vector.child == u32);
     const sse41 = isa == .sse and hasX86(.sse4_1);
     if (!llvm) return @truncate(v);
     if (has_vbmi and n % (64 / @sizeOf(To)) == 0) {
