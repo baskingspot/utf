@@ -6,7 +6,7 @@
 //! when the input turns out to be invalid.
 
 const std = @import("std");
-const Endian = std.builtin.Endian;
+const Endian = std.lang.Endian;
 const scalar = @import("scalar_convert.zig");
 const simd = @import("simd.zig");
 const dispatch = @import("dispatch.zig");

@@ -54,7 +54,7 @@ const linked = if (role == .main) above(simd.isa) else &[_]Tier{};
 /// are void, a word, a struct of up to two word fields, like `Result`, or
 /// one of three, like `ConvertResult` (`Ret`).
 pub inline fn call(
-    comptime src: std.builtin.SourceLocation,
+    comptime src: std.lang.SourceLocation,
     comptime f: anytype,
     args: std.meta.ArgsTuple(@TypeOf(f)),
 ) Return(f) {
@@ -99,7 +99,7 @@ pub inline fn call(
 /// export, which starts as `resolve`. Its first call finds the tier and
 /// stores the pointer, as an ELF IFUNC would at load time; a racing first
 /// call stores the same pointer.
-fn Slot(comptime src: std.builtin.SourceLocation, comptime f: anytype) type {
+fn Slot(comptime src: std.lang.SourceLocation, comptime f: anytype) type {
     return struct {
         var entry: *const EntryFn(Return(f)) = &resolve;
         /// The tier `entry` was resolved for, in pinned test builds.
@@ -420,7 +420,7 @@ inline fn fromWordsAs(comptime R: type, comptime t: bool, w: RetAs(R, t)) R {
 /// A struct that crosses in two words with three fields: an enum of a byte,
 /// then two words that are equal where the enum is its first value, on a
 /// 64-bit target (`tight`).
-fn checkTight(comptime s: std.builtin.Type.Struct) void {
+fn checkTight(comptime s: std.lang.Type.Struct) void {
     const ok = @bitSizeOf(usize) == 64 and
         @typeInfo(s.field_types[0]) == .@"enum" and @bitSizeOf(s.field_types[0]) <= 8 and
         s.field_types[1] == usize and s.field_types[2] == usize;
@@ -430,7 +430,7 @@ fn checkTight(comptime s: std.builtin.Type.Struct) void {
 /// The export for `src`'s function in `isa`'s object, such as
 /// `utf_1a2b3c4d_avx2_validate_utf8`. The prefix is unique to this build of
 /// the package, so two builds of it can link into one program.
-fn symbol(comptime src: std.builtin.SourceLocation, comptime isa: Isa) [:0]const u8 {
+fn symbol(comptime src: std.lang.SourceLocation, comptime isa: Isa) [:0]const u8 {
     comptime {
         var file: []const u8 = src.file;
         if (std.mem.endsWith(u8, file, ".zig")) file = file[0 .. file.len - 4];

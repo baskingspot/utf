@@ -28,10 +28,12 @@ command interface: `just test`, `just check`, `just lint`, `just ci`. Run
 x86-64, and `just check` on the aarch64 runners.
 
 Write Zig 0.17's names: `zig fmt` migrates `@intFromEnum` and `@enumFromInt`
-to `@backingInt` and `@fromBackingInt`, and the language has `@splat` for a
-repeated array, not `**`. `@typeInfo` gives a struct's `field_names`,
-`field_types`, and `decl_names`, and a function's `param_types`. Lint with
-`ziglint-0-17`, which targets the std it ships with, so 0.17 deprecations fire.
+to `@backingInt` and `@fromBackingInt`, the language has `@splat` for a
+repeated array, not `**`, `@typeInfo` gives a struct's `field_names`,
+`field_types`, and `decl_names`, and a function's `param_types`, and
+`std.lang` and `std.lang.Optimize` (`.debug`, `.safe`, `.fast`, `.small`)
+replace `std.builtin` and `OptimizeMode`. Lint with `ziglint-0-17`, which
+targets the std it ships with, so 0.17 deprecations fire.
 
 Tests run under testingx, the org's test runner, a lazy dependency. Every
 `addTest` carries `.test_runner = .{ .path = dep.path("src/runner.zig"), .mode = .simple }`;

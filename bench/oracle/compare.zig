@@ -858,7 +858,7 @@ fn randomAscii(r: Random, gpa: Allocator, buf: *std.ArrayList(u8)) Allocator.Err
 /// UTF-16 in byte order `endian`: runs of ASCII, BMP, and supplementary
 /// characters, with lone and reversed surrogates put next to block
 /// boundaries and the end.
-fn randomUtf16(r: Random, gpa: Allocator, buf: *std.ArrayList(u8), endian: std.builtin.Endian) Allocator.Error!void {
+fn randomUtf16(r: Random, gpa: Allocator, buf: *std.ArrayList(u8), endian: std.lang.Endian) Allocator.Error!void {
     var cps: std.ArrayList(u21) = .empty;
     defer cps.deinit(gpa);
     try codePoints(r, gpa, &cps, length(r) / 3);
