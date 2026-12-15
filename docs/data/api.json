@@ -21,7 +21,7 @@
       "signature": "pub const Error = result.Error",
       "docs": "Why an input was rejected. The UTF kinds and their positions match\nsimdutf's `error_code` and `result`, so simdutf is a differential oracle.\n",
       "file": "src/root.zig",
-      "line": 6
+      "line": 7
     },
     {
       "name": "none",
@@ -164,7 +164,7 @@
       "signature": "pub const Result = result.Result",
       "docs": "",
       "file": "src/root.zig",
-      "line": 7
+      "line": 8
     },
     {
       "name": "err",
@@ -219,7 +219,7 @@
       "signature": "pub const ConvertResult = result.ConvertResult",
       "docs": "What a checked conversion reports: `err` and `count` as in `Result`,\nsimdutf's `result`, and the output code units written, which on failure\nare the conversion of the input before `count`, as simdutf's\n`full_result` has them in `output_count`. A caller that resumes after an\nerror, or stops at one, reads both: `count` input units are done and\n`written` output units hold them.\n",
       "file": "src/root.zig",
-      "line": 8
+      "line": 9
     },
     {
       "name": "err",
@@ -296,7 +296,7 @@
       "signature": "pub const BmpResult = result.BmpResult",
       "docs": "What `convert.bmpToUtf8` and `convert.utf8ToBmp` report: the input code\nunits they read, which end on a character boundary, and the output code\nunits they wrote, which hold those characters. They stop where the input\ndoes, where the next character does not fit, and, from UTF-8, at the\nfirst character they do not take; the caller goes on from `read`.\n",
       "file": "src/root.zig",
-      "line": 9
+      "line": 10
     },
     {
       "name": "read",
@@ -329,7 +329,7 @@
       "signature": "pub const scalar = @import(\"scalar.zig\")",
       "docs": "Scalar reference implementations, one code unit at a time. They define\nthe expected result for every SIMD path: a SIMD function must return\nexactly what its scalar counterpart returns, error kind and position\nincluded, on every input.\n",
       "file": "src/root.zig",
-      "line": 10
+      "line": 11
     },
     {
       "name": "validateUtf8",
@@ -395,7 +395,7 @@
       "signature": "pub const scalar_convert = @import(\"scalar_convert.zig\")",
       "docs": "Scalar reference transcoders and length functions, one code point at a\ntime. They define the result of every conversion: each SIMD path in\n`convert.zig` and `length.zig` returns exactly what its counterpart here\nreturns, error kind and position included, on every input.\n\nA checked conversion (`utf8ToUtf16`, ...) validates as it converts and\nstops at the first ill-formed character, with simdutf's error kind and the\nindex of that character in the input. Before writing a character it checks\nthat the output has room for it, and fails with `output_buffer_too_small`\nat that character's index when it does not. On either failure the output\nholds the conversion of everything before it, and the `ConvertResult`\nsays how many code units that is. A buffer sized by the matching length\nfunction never fails that way, even on invalid input, because the length\nfunctions count every prefix at least as large as it converts.\n\nA valid conversion (`validUtf8ToUtf16`, ...) assumes well-formed input and\nan output buffer the matching length function sized; it returns the number\nof code units written.\n\nUTF-16 functions take the byte order of the code units in memory as a\ncomptime `Endian`, as simdutf's `char16_t` functions do. UTF-32 is native.\n",
       "file": "src/root.zig",
-      "line": 11
+      "line": 12
     },
     {
       "name": "swap16",
@@ -791,7 +791,7 @@
       "signature": "pub const convert = @import(\"convert.zig\")",
       "docs": "Transcoding between UTF-8, UTF-16LE, UTF-16BE, UTF-32, and Latin-1, with\nSIMD. Callers own every buffer; nothing allocates.\n\nEach conversion has two forms. The checked form (`utf8ToUtf16le`)\nvalidates as it converts and returns a `ConvertResult`: on success the\nnumber of code units written, on failure simdutf's error kind and the\nindex in the input of the first ill-formed character, and either way the\ncode units written, which on failure hold the input before the error.\nWhen the output runs out it fails with `output_buffer_too_small` at the\nfirst character that does not fit; a buffer sized by the matching\n`length` function always fits. The valid form (`validUtf8ToUtf16le`)\nassumes well-formed input and a buffer the `length` function sized, and\nreturns the number of code units written. UTF-8 to UTF-32 has a third,\n`utf8ToUtf32Replacing`, which writes U+FFFD for each maximal subpart of\nan ill-formed sequence and goes on.\nResults equal those of `scalar_convert.zig` on every input.\n\nUTF-16LE and UTF-16BE name the byte order of the code units in memory, as\nsimdutf's `char16_t` functions do; UTF-32 is native.\n\nThe kernels follow Lemire and Muła, \"Transcoding Billions of Unicode\nCharacters per Second with SIMD Instructions\" (2022), and on AVX-512 with\nVBMI2 Clausecker and Lemire, \"Transcoding Unicode Characters with AVX-512\nInstructions\" (2023). UTF-8 is decoded a 64-byte block at a time: each\nbyte gets the value of a character ending there, and the values that end\ncharacters are packed by shuffle tables keyed by the end-of-character mask\n(by lane compression on AVX-512), with 12-byte windows for the tail.\nUTF-16 and UTF-32 are encoded by expanding code points into lanes and\npacking them, with ASCII and two-byte fast paths. UTF-8 is validated in\nthe same pass with Keiser and Lemire's three-lookup check. Every table is\nbuilt at comptime.\n",
       "file": "src/root.zig",
-      "line": 12
+      "line": 13
     },
     {
       "name": "utf8ToUtf16le",
@@ -802,7 +802,7 @@
       "signature": "pub fn utf8ToUtf16le(src: []const u8, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 59
+      "line": 60
     },
     {
       "name": "utf8ToUtf16be",
@@ -813,7 +813,7 @@
       "signature": "pub fn utf8ToUtf16be(src: []const u8, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 65
+      "line": 66
     },
     {
       "name": "utf8ToUtf32",
@@ -824,7 +824,7 @@
       "signature": "pub fn utf8ToUtf32(src: []const u8, dst: []u32) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 71
+      "line": 72
     },
     {
       "name": "utf8ToUtf32Replacing",
@@ -835,7 +835,7 @@
       "signature": "pub fn utf8ToUtf32Replacing(src: []const u8, dst: []u32) usize",
       "docs": "Converts UTF-8 to UTF-32 in one pass that never stops: each maximal\nsubpart of an ill-formed sequence becomes one U+FFFD, as Unicode's\n\"U+FFFD Substitution of Maximal Subparts\" (chapter 3), WHATWG's UTF-8\ndecoder, and ICU have it. A maximal subpart is a lead and the bytes\nafter it that could still continue it, or one byte that begins no\ncharacter, so `\"a\\xF1\\x80\\x80\\xE1\\x80\\xC2b\"` becomes a, three U+FFFD,\nand b. Returns the number of code points written; `dst` must hold at\nleast `src.len`, since no byte makes more than one.\n",
       "file": "src/convert.zig",
-      "line": 85
+      "line": 86
     },
     {
       "name": "utf8ToLatin1",
@@ -846,7 +846,7 @@
       "signature": "pub fn utf8ToLatin1(src: []const u8, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 92
+      "line": 93
     },
     {
       "name": "validUtf8ToUtf16le",
@@ -857,7 +857,7 @@
       "signature": "pub fn validUtf8ToUtf16le(src: []const u8, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 98
+      "line": 99
     },
     {
       "name": "validUtf8ToUtf16be",
@@ -868,7 +868,7 @@
       "signature": "pub fn validUtf8ToUtf16be(src: []const u8, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 104
+      "line": 105
     },
     {
       "name": "validUtf8ToUtf32",
@@ -879,7 +879,7 @@
       "signature": "pub fn validUtf8ToUtf32(src: []const u8, dst: []u32) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 110
+      "line": 111
     },
     {
       "name": "validUtf8ToLatin1",
@@ -890,7 +890,7 @@
       "signature": "pub fn validUtf8ToLatin1(src: []const u8, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 116
+      "line": 117
     },
     {
       "name": "utf16leToUtf8",
@@ -901,7 +901,7 @@
       "signature": "pub fn utf16leToUtf8(src: []const u16, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 125
+      "line": 126
     },
     {
       "name": "utf16beToUtf8",
@@ -912,7 +912,7 @@
       "signature": "pub fn utf16beToUtf8(src: []const u16, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 131
+      "line": 132
     },
     {
       "name": "utf16leToUtf32",
@@ -923,7 +923,7 @@
       "signature": "pub fn utf16leToUtf32(src: []const u16, dst: []u32) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 137
+      "line": 138
     },
     {
       "name": "utf16beToUtf32",
@@ -934,7 +934,7 @@
       "signature": "pub fn utf16beToUtf32(src: []const u16, dst: []u32) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 143
+      "line": 144
     },
     {
       "name": "utf16leToLatin1",
@@ -945,7 +945,7 @@
       "signature": "pub fn utf16leToLatin1(src: []const u16, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 149
+      "line": 150
     },
     {
       "name": "utf16beToLatin1",
@@ -956,7 +956,7 @@
       "signature": "pub fn utf16beToLatin1(src: []const u16, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 155
+      "line": 156
     },
     {
       "name": "utf16leToUtf16be",
@@ -967,7 +967,7 @@
       "signature": "pub fn utf16leToUtf16be(src: []const u16, dst: []u16) ConvertResult",
       "docs": "Swaps the byte order, failing on an unpaired surrogate.\n",
       "file": "src/convert.zig",
-      "line": 162
+      "line": 163
     },
     {
       "name": "utf16beToUtf16le",
@@ -978,7 +978,7 @@
       "signature": "pub fn utf16beToUtf16le(src: []const u16, dst: []u16) ConvertResult",
       "docs": "Swaps the byte order, failing on an unpaired surrogate.\n",
       "file": "src/convert.zig",
-      "line": 169
+      "line": 170
     },
     {
       "name": "validUtf16leToUtf8",
@@ -989,7 +989,7 @@
       "signature": "pub fn validUtf16leToUtf8(src: []const u16, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 175
+      "line": 176
     },
     {
       "name": "validUtf16beToUtf8",
@@ -1000,7 +1000,7 @@
       "signature": "pub fn validUtf16beToUtf8(src: []const u16, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 181
+      "line": 182
     },
     {
       "name": "validUtf16leToUtf32",
@@ -1011,7 +1011,7 @@
       "signature": "pub fn validUtf16leToUtf32(src: []const u16, dst: []u32) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 187
+      "line": 188
     },
     {
       "name": "validUtf16beToUtf32",
@@ -1022,7 +1022,7 @@
       "signature": "pub fn validUtf16beToUtf32(src: []const u16, dst: []u32) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 193
+      "line": 194
     },
     {
       "name": "validUtf16leToLatin1",
@@ -1033,7 +1033,7 @@
       "signature": "pub fn validUtf16leToLatin1(src: []const u16, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 199
+      "line": 200
     },
     {
       "name": "validUtf16beToLatin1",
@@ -1044,7 +1044,7 @@
       "signature": "pub fn validUtf16beToLatin1(src: []const u16, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 205
+      "line": 206
     },
     {
       "name": "validUtf16leToUtf16be",
@@ -1055,7 +1055,7 @@
       "signature": "pub fn validUtf16leToUtf16be(src: []const u16, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 211
+      "line": 212
     },
     {
       "name": "validUtf16beToUtf16le",
@@ -1066,7 +1066,7 @@
       "signature": "pub fn validUtf16beToUtf16le(src: []const u16, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 217
+      "line": 218
     },
     {
       "name": "utf32ToUtf8",
@@ -1077,7 +1077,7 @@
       "signature": "pub fn utf32ToUtf8(src: []const u32, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 226
+      "line": 227
     },
     {
       "name": "utf32ToUtf16le",
@@ -1088,7 +1088,7 @@
       "signature": "pub fn utf32ToUtf16le(src: []const u32, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 232
+      "line": 233
     },
     {
       "name": "utf32ToUtf16be",
@@ -1099,7 +1099,7 @@
       "signature": "pub fn utf32ToUtf16be(src: []const u32, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 238
+      "line": 239
     },
     {
       "name": "utf32ToLatin1",
@@ -1110,7 +1110,7 @@
       "signature": "pub fn utf32ToLatin1(src: []const u32, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 244
+      "line": 245
     },
     {
       "name": "validUtf32ToUtf8",
@@ -1121,7 +1121,7 @@
       "signature": "pub fn validUtf32ToUtf8(src: []const u32, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 250
+      "line": 251
     },
     {
       "name": "validUtf32ToUtf16le",
@@ -1132,7 +1132,7 @@
       "signature": "pub fn validUtf32ToUtf16le(src: []const u32, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 256
+      "line": 257
     },
     {
       "name": "validUtf32ToUtf16be",
@@ -1143,7 +1143,7 @@
       "signature": "pub fn validUtf32ToUtf16be(src: []const u32, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 262
+      "line": 263
     },
     {
       "name": "validUtf32ToLatin1",
@@ -1154,7 +1154,7 @@
       "signature": "pub fn validUtf32ToLatin1(src: []const u32, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 268
+      "line": 269
     },
     {
       "name": "latin1ToUtf8",
@@ -1165,7 +1165,7 @@
       "signature": "pub fn latin1ToUtf8(src: []const u8, dst: []u8) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 278
+      "line": 279
     },
     {
       "name": "latin1ToUtf16le",
@@ -1176,7 +1176,7 @@
       "signature": "pub fn latin1ToUtf16le(src: []const u8, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 284
+      "line": 285
     },
     {
       "name": "latin1ToUtf16be",
@@ -1187,7 +1187,7 @@
       "signature": "pub fn latin1ToUtf16be(src: []const u8, dst: []u16) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 290
+      "line": 291
     },
     {
       "name": "latin1ToUtf32",
@@ -1198,7 +1198,7 @@
       "signature": "pub fn latin1ToUtf32(src: []const u8, dst: []u32) ConvertResult",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 296
+      "line": 297
     },
     {
       "name": "validLatin1ToUtf8",
@@ -1209,7 +1209,7 @@
       "signature": "pub fn validLatin1ToUtf8(src: []const u8, dst: []u8) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 302
+      "line": 303
     },
     {
       "name": "validLatin1ToUtf16le",
@@ -1220,7 +1220,7 @@
       "signature": "pub fn validLatin1ToUtf16le(src: []const u8, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 308
+      "line": 309
     },
     {
       "name": "validLatin1ToUtf16be",
@@ -1231,7 +1231,7 @@
       "signature": "pub fn validLatin1ToUtf16be(src: []const u8, dst: []u16) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 314
+      "line": 315
     },
     {
       "name": "validLatin1ToUtf32",
@@ -1242,7 +1242,7 @@
       "signature": "pub fn validLatin1ToUtf32(src: []const u8, dst: []u32) usize",
       "docs": "",
       "file": "src/convert.zig",
-      "line": 320
+      "line": 321
     },
     {
       "name": "bmpToUtf8",
@@ -1253,7 +1253,7 @@
       "signature": "pub fn bmpToUtf8(src: []const u16, dst: []u8) BmpResult",
       "docs": "Converts `src`, UTF-16 in the machine's byte order with no surrogates,\nto UTF-8 at the start of `dst`: as many characters as fit whole, all of\nthem when `dst` has three bytes for each code unit, or the\n`length.utf8FromUtf16le` of `src` (`utf8FromUtf16be` on a big-endian\nmachine). A surrogate, which the caller must not pass, comes out as the\nthree bytes it would take as a code point, which are not UTF-8.\n",
       "file": "src/convert.zig",
-      "line": 339
+      "line": 340
     },
     {
       "name": "utf8ToBmp",
@@ -1264,7 +1264,7 @@
       "signature": "pub fn utf8ToBmp(src: []const u8, dst: []u16) BmpResult",
       "docs": "Converts UTF-8 at the start of `src` to UTF-16 in the machine's byte\norder at the start of `dst` while each character is ASCII or a\nwell-formed two- or three-byte sequence, so every unit it writes is a\ncharacter below U+10000 and not a surrogate. Stops at the first\nfour-byte sequence, at the first ill-formed one (a sequence the input\ncuts off included), and where `dst` is full; `read` is where the caller\ngoes on, with its own decoding for what stopped it.\n",
       "file": "src/convert.zig",
-      "line": 350
+      "line": 351
     },
     {
       "name": "length",
@@ -1275,7 +1275,7 @@
       "signature": "pub const length = @import(\"length.zig\")",
       "docs": "How many code units each conversion writes, and how many code points an\ninput holds. Each function is defined on any input, valid or not, and\nreturns exactly what its counterpart in `scalar_convert.zig` returns; on\nvalid input that is simdutf's answer. An output buffer of the size a\nlength function gives always fits the matching checked conversion, even\nwhen the input turns out to be invalid.\n",
       "file": "src/root.zig",
-      "line": 13
+      "line": 14
     },
     {
       "name": "countUtf8",
@@ -1286,7 +1286,7 @@
       "signature": "pub fn countUtf8(src: []const u8) usize",
       "docs": "Code points in UTF-8: the bytes that are not continuation bytes.\n",
       "file": "src/length.zig",
-      "line": 24
+      "line": 23
     },
     {
       "name": "countUtf16le",
@@ -1297,7 +1297,7 @@
       "signature": "pub fn countUtf16le(src: []const u16) usize",
       "docs": "Code points in UTF-16LE: the code units that are not low surrogates.\n",
       "file": "src/length.zig",
-      "line": 42
+      "line": 41
     },
     {
       "name": "countUtf16be",
@@ -1308,7 +1308,7 @@
       "signature": "pub fn countUtf16be(src: []const u16) usize",
       "docs": "Code points in UTF-16BE: the code units that are not low surrogates.\n",
       "file": "src/length.zig",
-      "line": 50
+      "line": 49
     },
     {
       "name": "utf16FromUtf8",
@@ -1319,7 +1319,7 @@
       "signature": "pub fn utf16FromUtf8(src: []const u8) usize",
       "docs": "UTF-16 code units for UTF-8: one per character, two per four-byte one.\n",
       "file": "src/length.zig",
-      "line": 58
+      "line": 57
     },
     {
       "name": "utf16FromUtf32",
@@ -1330,7 +1330,7 @@
       "signature": "pub fn utf16FromUtf32(src: []const u32) usize",
       "docs": "UTF-16 code units for UTF-32: one per code point, two above U+FFFF.\n",
       "file": "src/length.zig",
-      "line": 77
+      "line": 76
     },
     {
       "name": "utf16FromLatin1",
@@ -1341,7 +1341,7 @@
       "signature": "pub fn utf16FromLatin1(src: []const u8) usize",
       "docs": "UTF-16 code units for Latin-1: one per byte.\n",
       "file": "src/length.zig",
-      "line": 95
+      "line": 94
     },
     {
       "name": "utf32FromUtf8",
@@ -1352,7 +1352,7 @@
       "signature": "pub fn utf32FromUtf8(src: []const u8) usize",
       "docs": "UTF-32 code units for UTF-8: one per character.\n",
       "file": "src/length.zig",
-      "line": 100
+      "line": 99
     },
     {
       "name": "utf32FromUtf16le",
@@ -1363,7 +1363,7 @@
       "signature": "pub fn utf32FromUtf16le(src: []const u16) usize",
       "docs": "UTF-32 code units for UTF-16LE: one per code point.\n",
       "file": "src/length.zig",
-      "line": 108
+      "line": 107
     },
     {
       "name": "utf32FromUtf16be",
@@ -1374,7 +1374,7 @@
       "signature": "pub fn utf32FromUtf16be(src: []const u16) usize",
       "docs": "UTF-32 code units for UTF-16BE: one per code point.\n",
       "file": "src/length.zig",
-      "line": 116
+      "line": 115
     },
     {
       "name": "utf32FromLatin1",
@@ -1385,7 +1385,7 @@
       "signature": "pub fn utf32FromLatin1(src: []const u8) usize",
       "docs": "UTF-32 code units for Latin-1: one per byte.\n",
       "file": "src/length.zig",
-      "line": 124
+      "line": 123
     },
     {
       "name": "utf8FromUtf16le",
@@ -1396,7 +1396,7 @@
       "signature": "pub fn utf8FromUtf16le(src: []const u16) usize",
       "docs": "UTF-8 bytes for UTF-16LE: a surrogate counts two, so a pair counts four.\n",
       "file": "src/length.zig",
-      "line": 129
+      "line": 128
     },
     {
       "name": "utf8FromUtf16be",
@@ -1407,7 +1407,7 @@
       "signature": "pub fn utf8FromUtf16be(src: []const u16) usize",
       "docs": "UTF-8 bytes for UTF-16BE: a surrogate counts two, so a pair counts four.\n",
       "file": "src/length.zig",
-      "line": 137
+      "line": 136
     },
     {
       "name": "utf8FromUtf32",
@@ -1418,7 +1418,7 @@
       "signature": "pub fn utf8FromUtf32(src: []const u32) usize",
       "docs": "UTF-8 bytes for UTF-32: one to four per code point.\n",
       "file": "src/length.zig",
-      "line": 145
+      "line": 144
     },
     {
       "name": "utf8FromLatin1",
@@ -1429,7 +1429,7 @@
       "signature": "pub fn utf8FromLatin1(src: []const u8) usize",
       "docs": "UTF-8 bytes for Latin-1: one per byte below 0x80, two above.\n",
       "file": "src/length.zig",
-      "line": 176
+      "line": 175
     },
     {
       "name": "latin1FromUtf8",
@@ -1440,7 +1440,7 @@
       "signature": "pub fn latin1FromUtf8(src: []const u8) usize",
       "docs": "Latin-1 bytes for UTF-8: one per character.\n",
       "file": "src/length.zig",
-      "line": 194
+      "line": 193
     },
     {
       "name": "latin1FromUtf16",
@@ -1451,7 +1451,7 @@
       "signature": "pub fn latin1FromUtf16(src: []const u16) usize",
       "docs": "Latin-1 bytes for UTF-16: one per code unit.\n",
       "file": "src/length.zig",
-      "line": 202
+      "line": 201
     },
     {
       "name": "latin1FromUtf32",
@@ -1462,7 +1462,7 @@
       "signature": "pub fn latin1FromUtf32(src: []const u32) usize",
       "docs": "Latin-1 bytes for UTF-32: one per code point.\n",
       "file": "src/length.zig",
-      "line": 207
+      "line": 206
     },
     {
       "name": "base64",
@@ -1473,7 +1473,7 @@
       "signature": "pub const base64 = @import(\"base64.zig\")",
       "docs": "Base64 encoding and decoding with SIMD, after Muła and Lemire, \"Faster\nBase64 Encoding and Decoding Using AVX2 Instructions\" (2018), and \"Base64\nencoding and decoding at almost the speed of a memory copy\" (2020) for\nAVX-512 VBMI. Each step of the main loops turns 48 bytes into 64\ncharacters or back; the last step works on a zero-padded block and writes\nonly what the input fills, so short inputs take the same vector code.\nDecoding skips ASCII whitespace as WHATWG's forgiving-base64 does: a\nblock with whitespace has it compressed out into a staging buffer, which\nis decoded once it holds 64 characters. The scalar reference in\n`scalar_base64.zig` takes over at errors and at an output buffer too\nsmall to finish in vectors, and every path here returns exactly what it\nreturns.\n",
       "file": "src/root.zig",
-      "line": 14
+      "line": 15
     },
     {
       "name": "scalar",
@@ -1484,7 +1484,7 @@
       "signature": "pub const scalar = @import(\"scalar_base64.zig\")",
       "docs": "Scalar base64, one character at a time: the reference every SIMD path in\n`base64.zig` must match, result and error position included. Decoding\nfollows WHATWG forgiving-base64 and the TC39 `Uint8Array.fromBase64`\nlast-chunk rules, with simdutf's `base64_to_binary` error kinds and\npositions.\n",
       "file": "src/base64.zig",
-      "line": 23
+      "line": 24
     },
     {
       "name": "Alphabet",
@@ -1495,7 +1495,7 @@
       "signature": "pub const Alphabet = enum",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 12
+      "line": 13
     },
     {
       "name": "standard",
@@ -1506,7 +1506,7 @@
       "signature": "standard",
       "docs": "RFC 4648 section 4: `+` and `/`.\n",
       "file": "src/scalar_base64.zig",
-      "line": 14
+      "line": 15
     },
     {
       "name": "url",
@@ -1517,7 +1517,7 @@
       "signature": "url",
       "docs": "RFC 4648 section 5: `-` and `_`.\n",
       "file": "src/scalar_base64.zig",
-      "line": 16
+      "line": 17
     },
     {
       "name": "chars",
@@ -1528,7 +1528,7 @@
       "signature": "pub fn chars(alphabet: Alphabet) *const [64]u8",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 18
+      "line": 19
     },
     {
       "name": "LastChunk",
@@ -1539,7 +1539,7 @@
       "signature": "pub const LastChunk = enum",
       "docs": "What decoding does with a last chunk of two or three characters, as the\nTC39 `lastChunkHandling` option does.\n",
       "file": "src/scalar_base64.zig",
-      "line": 28
+      "line": 29
     },
     {
       "name": "loose",
@@ -1550,7 +1550,7 @@
       "signature": "loose",
       "docs": "Decode it, padded or not, and ignore nonzero bits past the last byte.\n",
       "file": "src/scalar_base64.zig",
-      "line": 30
+      "line": 31
     },
     {
       "name": "strict",
@@ -1561,7 +1561,7 @@
       "signature": "strict",
       "docs": "Require it to be padded to four characters with `=`, and reject\nnonzero bits past the last byte.\n",
       "file": "src/scalar_base64.zig",
-      "line": 33
+      "line": 34
     },
     {
       "name": "stop_before_partial",
@@ -1572,7 +1572,7 @@
       "signature": "stop_before_partial",
       "docs": "Leave an unpadded partial chunk undecoded, without an error.\n",
       "file": "src/scalar_base64.zig",
-      "line": 35
+      "line": 36
     },
     {
       "name": "EncodeOptions",
@@ -1583,7 +1583,7 @@
       "signature": "pub const EncodeOptions = struct",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 38
+      "line": 40
     },
     {
       "name": "alphabet",
@@ -1594,7 +1594,7 @@
       "signature": "alphabet: Alphabet = .standard",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 39
+      "line": 41
     },
     {
       "name": "padding",
@@ -1605,7 +1605,7 @@
       "signature": "padding: bool = true",
       "docs": "Pad the output with `=` to a multiple of four characters.\n",
       "file": "src/scalar_base64.zig",
-      "line": 41
+      "line": 43
     },
     {
       "name": "DecodeOptions",
@@ -1616,7 +1616,7 @@
       "signature": "pub const DecodeOptions = struct",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 44
+      "line": 47
     },
     {
       "name": "alphabet",
@@ -1627,7 +1627,7 @@
       "signature": "alphabet: Alphabet = .standard",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 45
+      "line": 48
     },
     {
       "name": "last_chunk",
@@ -1638,7 +1638,7 @@
       "signature": "last_chunk: LastChunk = .loose",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 46
+      "line": 49
     },
     {
       "name": "encodedLen",
@@ -1649,7 +1649,7 @@
       "signature": "pub fn encodedLen(n: usize, options: EncodeOptions) usize",
       "docs": "The number of characters `encode` writes for `n` bytes.\n",
       "file": "src/scalar_base64.zig",
-      "line": 50
+      "line": 53
     },
     {
       "name": "maxDecodedLen",
@@ -1660,7 +1660,7 @@
       "signature": "pub fn maxDecodedLen(n: usize) usize",
       "docs": "The most bytes `decode` can write for `n` input characters, whatever\nthey are.\n",
       "file": "src/scalar_base64.zig",
-      "line": 58
+      "line": 61
     },
     {
       "name": "encode",
@@ -1671,7 +1671,7 @@
       "signature": "pub fn encode(dst: []u8, src: []const u8, options: EncodeOptions) usize",
       "docs": "Encodes `src` into `dst` and returns the number of characters written,\n`encodedLen(src.len, options)`. `dst` must hold that many.\n",
       "file": "src/scalar_base64.zig",
-      "line": 65
+      "line": 68
     },
     {
       "name": "encodeChars",
@@ -1682,7 +1682,7 @@
       "signature": "pub inline fn encodeChars(dst: []u8, src: []const u8, table: *const [64]u8, padding: bool) usize",
       "docs": "`encode` with the alphabet's characters and the padding flag apart:\nSIMD paths inline it, and LLVM keeps an options struct inlined into\nthem in memory.\n",
       "file": "src/scalar_base64.zig",
-      "line": 73
+      "line": 76
     },
     {
       "name": "space",
@@ -1693,7 +1693,7 @@
       "signature": "pub const space: u8 = 0x40",
       "docs": "A character's 6-bit value, or `space` or `invalid`.\n",
       "file": "src/scalar_base64.zig",
-      "line": 103
+      "line": 106
     },
     {
       "name": "invalid",
@@ -1704,7 +1704,7 @@
       "signature": "pub const invalid: u8 = 0x80",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 104
+      "line": 107
     },
     {
       "name": "decodeTable",
@@ -1715,7 +1715,7 @@
       "signature": "pub fn decodeTable(alphabet: Alphabet) *const [256]u8",
       "docs": "The decoding table: each byte's value, `space` for the ASCII whitespace\nWHATWG's forgiving-base64 skips (tab, LF, FF, CR, space), and `invalid`\nfor everything else, `=` included.\n",
       "file": "src/scalar_base64.zig",
-      "line": 109
+      "line": 112
     },
     {
       "name": "isSpace",
@@ -1726,7 +1726,7 @@
       "signature": "pub fn isSpace(c: u8) bool",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 147
+      "line": 150
     },
     {
       "name": "Trim",
@@ -1737,7 +1737,7 @@
       "signature": "pub const Trim = struct",
       "docs": "Where the encoded data ends: the input with trailing whitespace and up to\ntwo trailing `=` (with whitespace between them) cut off, as simdutf cuts\nthem. A `=` left inside `src[0..len]` is an invalid character. `pad` is\nthe index of the first `=` cut off, or `len` without padding.\n",
       "file": "src/scalar_base64.zig",
-      "line": 155
+      "line": 158
     },
     {
       "name": "len",
@@ -1748,7 +1748,7 @@
       "signature": "len: usize",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 155
+      "line": 158
     },
     {
       "name": "pad",
@@ -1759,7 +1759,7 @@
       "signature": "pad: usize",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 155
+      "line": 158
     },
     {
       "name": "padding",
@@ -1770,7 +1770,7 @@
       "signature": "padding: u2",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 155
+      "line": 158
     },
     {
       "name": "trim",
@@ -1781,7 +1781,7 @@
       "signature": "pub fn trim(src: []const u8) Trim",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 157
+      "line": 160
     },
     {
       "name": "decode",
@@ -1792,7 +1792,7 @@
       "signature": "pub fn decode(dst: []u8, src: []const u8, options: DecodeOptions) Result",
       "docs": "Decodes base64 `src` into `dst`, skipping ASCII whitespace.\n\nOn success `count` is the number of bytes written. On failure it is a\nposition in `src`: for `invalid_base64_character`, the offending\ncharacter, which includes a misplaced `=` and the first of trailing\npadding that does not fit the last chunk; for `base64_input_remainder`\nand `base64_extra_bits`, the end of the encoded data, before any trailing\npadding and whitespace; for `output_buffer_too_small`, the first character\nof the chunk that does not fit, where decoding can resume. `dst` needs at\nmost `maxDecodedLen(src.len)` bytes. On failure the contents of `dst` are\nunspecified.\n",
       "file": "src/scalar_base64.zig",
-      "line": 180
+      "line": 183
     },
     {
       "name": "decodeFrom",
@@ -1803,7 +1803,7 @@
       "signature": "pub fn decodeFrom(dst: []u8, src: []const u8, t: Trim, start: usize, out: usize, options: DecodeOptions) Result",
       "docs": "Decodes `src[i..t.len]` into `dst[o..]` and finishes the input, where\n`t` is `trim(src)` and `i` starts a chunk: the characters before it, less\nwhitespace, are a multiple of four and already decoded into `dst[0..o]`.\nSIMD paths call it for the part of the input they leave.\n",
       "file": "src/scalar_base64.zig",
-      "line": 188
+      "line": 191
     },
     {
       "name": "Alphabet",
@@ -1814,7 +1814,7 @@
       "signature": "pub const Alphabet = scalar.Alphabet",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 24
+      "line": 25
     },
     {
       "name": "standard",
@@ -1825,7 +1825,7 @@
       "signature": "standard",
       "docs": "RFC 4648 section 4: `+` and `/`.\n",
       "file": "src/scalar_base64.zig",
-      "line": 14
+      "line": 15
     },
     {
       "name": "url",
@@ -1836,7 +1836,7 @@
       "signature": "url",
       "docs": "RFC 4648 section 5: `-` and `_`.\n",
       "file": "src/scalar_base64.zig",
-      "line": 16
+      "line": 17
     },
     {
       "name": "chars",
@@ -1847,7 +1847,7 @@
       "signature": "pub fn chars(alphabet: Alphabet) *const [64]u8",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 18
+      "line": 19
     },
     {
       "name": "LastChunk",
@@ -1858,7 +1858,7 @@
       "signature": "pub const LastChunk = scalar.LastChunk",
       "docs": "What decoding does with a last chunk of two or three characters, as the\nTC39 `lastChunkHandling` option does.\n",
       "file": "src/base64.zig",
-      "line": 25
+      "line": 26
     },
     {
       "name": "loose",
@@ -1869,7 +1869,7 @@
       "signature": "loose",
       "docs": "Decode it, padded or not, and ignore nonzero bits past the last byte.\n",
       "file": "src/scalar_base64.zig",
-      "line": 30
+      "line": 31
     },
     {
       "name": "strict",
@@ -1880,7 +1880,7 @@
       "signature": "strict",
       "docs": "Require it to be padded to four characters with `=`, and reject\nnonzero bits past the last byte.\n",
       "file": "src/scalar_base64.zig",
-      "line": 33
+      "line": 34
     },
     {
       "name": "stop_before_partial",
@@ -1891,7 +1891,7 @@
       "signature": "stop_before_partial",
       "docs": "Leave an unpadded partial chunk undecoded, without an error.\n",
       "file": "src/scalar_base64.zig",
-      "line": 35
+      "line": 36
     },
     {
       "name": "EncodeOptions",
@@ -1902,7 +1902,7 @@
       "signature": "pub const EncodeOptions = scalar.EncodeOptions",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 26
+      "line": 27
     },
     {
       "name": "alphabet",
@@ -1913,7 +1913,7 @@
       "signature": "alphabet: Alphabet = .standard",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 39
+      "line": 41
     },
     {
       "name": "padding",
@@ -1924,7 +1924,7 @@
       "signature": "padding: bool = true",
       "docs": "Pad the output with `=` to a multiple of four characters.\n",
       "file": "src/scalar_base64.zig",
-      "line": 41
+      "line": 43
     },
     {
       "name": "DecodeOptions",
@@ -1935,7 +1935,7 @@
       "signature": "pub const DecodeOptions = scalar.DecodeOptions",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 27
+      "line": 28
     },
     {
       "name": "alphabet",
@@ -1946,7 +1946,7 @@
       "signature": "alphabet: Alphabet = .standard",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 45
+      "line": 48
     },
     {
       "name": "last_chunk",
@@ -1957,7 +1957,7 @@
       "signature": "last_chunk: LastChunk = .loose",
       "docs": "",
       "file": "src/scalar_base64.zig",
-      "line": 46
+      "line": 49
     },
     {
       "name": "encodedLen",
@@ -1968,7 +1968,7 @@
       "signature": "pub fn encodedLen(n: usize, options: EncodeOptions) usize",
       "docs": "The number of characters `encode` writes for `n` bytes.\n",
       "file": "src/base64.zig",
-      "line": 28
+      "line": 29
     },
     {
       "name": "maxDecodedLen",
@@ -1979,7 +1979,7 @@
       "signature": "pub fn maxDecodedLen(n: usize) usize",
       "docs": "The most bytes `decode` can write for `n` input characters, whatever\nthey are.\n",
       "file": "src/base64.zig",
-      "line": 29
+      "line": 30
     },
     {
       "name": "encode",
@@ -1990,7 +1990,7 @@
       "signature": "pub fn encode(dst: []u8, src: []const u8, options: EncodeOptions) usize",
       "docs": "Encodes `src` into `dst` and returns the number of characters written,\n`encodedLen(src.len, options)`. `dst` must hold that many.\n",
       "file": "src/base64.zig",
-      "line": 33
+      "line": 34
     },
     {
       "name": "decode",
@@ -2001,7 +2001,7 @@
       "signature": "pub fn decode(dst: []u8, src: []const u8, options: DecodeOptions) Result",
       "docs": "Decodes base64 `src` into `dst`, skipping ASCII whitespace (tab, LF, FF,\nCR, and space), with padding optional unless `options.last_chunk` is\n`.strict`.\n\nOn success `count` is the number of bytes written. On failure it is a\nposition in `src`: for `invalid_base64_character`, the offending\ncharacter, which includes a misplaced `=`; for `base64_input_remainder`\nand `base64_extra_bits`, the end of the encoded data; for\n`output_buffer_too_small`, the first character of the chunk that does not\nfit, where decoding can resume with more room. A `dst` of\n`maxDecodedLen(src.len)` bytes always fits. On failure the contents of\n`dst` are unspecified.\n\n`dst` may start where `src` does, to decode in place, with the same\nresult as decoding into a buffer of its own; on failure the contents of\n`src` are then unspecified too. Otherwise the two must not overlap.\n",
       "file": "src/base64.zig",
-      "line": 59
+      "line": 60
     },
     {
       "name": "Isa",
@@ -2012,7 +2012,7 @@
       "signature": "pub const Isa = enum",
       "docs": "The instruction sets with a kernel here. `generic` is plain `@Vector`\ncode for any target; the others call LLVM intrinsics for byte lookups,\npermutes, and multiply-adds, so they need the LLVM backend.\n",
       "file": "src/base64.zig",
-      "line": 72
+      "line": 73
     },
     {
       "name": "generic",
@@ -2023,7 +2023,7 @@
       "signature": "generic",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 73
+      "line": 74
     },
     {
       "name": "ssse3",
@@ -2034,7 +2034,7 @@
       "signature": "ssse3",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 74
+      "line": 75
     },
     {
       "name": "avx2",
@@ -2045,7 +2045,7 @@
       "signature": "avx2",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 75
+      "line": 76
     },
     {
       "name": "avx512vbmi",
@@ -2056,7 +2056,7 @@
       "signature": "avx512vbmi",
       "docs": "AVX-512 with VBMI (`vpermb`, `vpermi2b`, `vpmultishiftqb`); with\nVBMI2 it also compresses whitespace out with `vpcompressb`.\n",
       "file": "src/base64.zig",
-      "line": 78
+      "line": 79
     },
     {
       "name": "neon",
@@ -2067,7 +2067,7 @@
       "signature": "neon",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 79
+      "line": 80
     },
     {
       "name": "supported",
@@ -2078,7 +2078,7 @@
       "signature": "pub fn supported(isa: Isa) bool",
       "docs": "Whether this build can run the kernel.\n",
       "file": "src/base64.zig",
-      "line": 82
+      "line": 83
     },
     {
       "name": "native",
@@ -2089,7 +2089,7 @@
       "signature": "pub const native: Isa = for ([_]Isa{ .avx512vbmi, .avx2, .ssse3, .neon }) |isa| {\n    if (isa.supported()) break isa;\n} else .generic",
       "docs": "The kernel `encode` and `decode` use: the widest the target supports, or\nwith runtime dispatch, the widest the tier they run in supports.\n",
       "file": "src/base64.zig",
-      "line": 97
+      "line": 98
     },
     {
       "name": "encodeWith",
@@ -2100,7 +2100,7 @@
       "signature": "pub fn encodeWith(comptime isa: Isa, comptime alphabet: Alphabet, dst: []u8, src: []const u8, padding: bool) usize",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 101
+      "line": 102
     },
     {
       "name": "decodeWith",
@@ -2111,7 +2111,7 @@
       "signature": "pub fn decodeWith(\n    comptime isa: Isa,\n    comptime alphabet: Alphabet,\n    dst: []u8,\n    src: []const u8,\n    last_chunk: LastChunk,\n) Result",
       "docs": "",
       "file": "src/base64.zig",
-      "line": 166
+      "line": 167
     },
     {
       "name": "validate",
@@ -2122,7 +2122,7 @@
       "signature": "pub const validate = @import(\"validate.zig\")",
       "docs": "Validation of UTF-8, ASCII, UTF-16LE/BE, and UTF-32, with SIMD.\n\nEach function checks 64-byte blocks and stops at the first block that\nfails. Inputs of four blocks or more check their first block unaligned\nand the rest from the next 64-byte boundary, so no load splits a cache\nline; a final partial block is the last 64 bytes of the input,\noverlapping the block before it. Inputs shorter than a block are\nzero-padded into one. The `WithErrors` forms find the position in the\nfailing block: ASCII, UTF-16, and UTF-32 from its lane masks, UTF-8 by\nrerunning the scalar validator in `scalar.zig` from the last character\nboundary before it, so error kinds and positions are exactly the scalar\nvalidators'.\n",
       "file": "src/root.zig",
-      "line": 15
+      "line": 16
     },
     {
       "name": "utf8",
@@ -2133,7 +2133,7 @@
       "signature": "pub fn utf8(bytes: []const u8) bool",
       "docs": "Reports whether `bytes` is well-formed UTF-8.\n",
       "file": "src/validate.zig",
-      "line": 26
+      "line": 27
     },
     {
       "name": "utf8WithErrors",
@@ -2144,7 +2144,7 @@
       "signature": "pub fn utf8WithErrors(bytes: []const u8) Result",
       "docs": "Validates UTF-8. On failure `count` is the index of the first byte of the\nill-formed sequence, and `err` says what is wrong with it.\n",
       "file": "src/validate.zig",
-      "line": 39
+      "line": 40
     },
     {
       "name": "ascii",
@@ -2155,7 +2155,7 @@
       "signature": "pub fn ascii(bytes: []const u8) bool",
       "docs": "Reports whether every byte is below 0x80.\n",
       "file": "src/validate.zig",
-      "line": 89
+      "line": 90
     },
     {
       "name": "asciiWithErrors",
@@ -2166,7 +2166,7 @@
       "signature": "pub fn asciiWithErrors(bytes: []const u8) Result",
       "docs": "Validates ASCII. On failure `count` is the index of the first byte above\n0x7F.\n",
       "file": "src/validate.zig",
-      "line": 99
+      "line": 100
     },
     {
       "name": "utf16le",
@@ -2177,7 +2177,7 @@
       "signature": "pub fn utf16le(units: []const u16) bool",
       "docs": "Reports whether `units` is well-formed UTF-16 stored little-endian.\n",
       "file": "src/validate.zig",
-      "line": 114
+      "line": 115
     },
     {
       "name": "utf16leWithErrors",
@@ -2188,7 +2188,7 @@
       "signature": "pub fn utf16leWithErrors(units: []const u16) Result",
       "docs": "Validates UTF-16 stored little-endian. On failure `count` is the index of\nthe unpaired surrogate.\n",
       "file": "src/validate.zig",
-      "line": 124
+      "line": 125
     },
     {
       "name": "utf16be",
@@ -2199,7 +2199,7 @@
       "signature": "pub fn utf16be(units: []const u16) bool",
       "docs": "Reports whether `units` is well-formed UTF-16 stored big-endian.\n",
       "file": "src/validate.zig",
-      "line": 133
+      "line": 134
     },
     {
       "name": "utf16beWithErrors",
@@ -2210,7 +2210,7 @@
       "signature": "pub fn utf16beWithErrors(units: []const u16) Result",
       "docs": "Validates UTF-16 stored big-endian. On failure `count` is the index of\nthe unpaired surrogate.\n",
       "file": "src/validate.zig",
-      "line": 143
+      "line": 144
     },
     {
       "name": "utf32",
@@ -2221,7 +2221,7 @@
       "signature": "pub fn utf32(units: []const u32) bool",
       "docs": "Reports whether every value is a Unicode scalar value: at most U+10FFFF\nand not a surrogate.\n",
       "file": "src/validate.zig",
-      "line": 153
+      "line": 154
     },
     {
       "name": "utf32WithErrors",
@@ -2232,7 +2232,7 @@
       "signature": "pub fn utf32WithErrors(units: []const u32) Result",
       "docs": "Validates UTF-32 in native byte order. On failure `count` is the index of\nthe first value above U+10FFFF (`too_large`) or in the surrogate range\n(`surrogate`).\n",
       "file": "src/validate.zig",
-      "line": 164
+      "line": 165
     }
   ],
   "diagnostics": []
