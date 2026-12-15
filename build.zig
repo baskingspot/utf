@@ -17,7 +17,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    addDispatch(b, mod, target, optimize, dispatch_option orelse dispatchByDefault(target));
+    const arch_mod = b.dependency("arch", .{ .target = target, .optimize = optimize }).module("arch");
+    mod.addImport("arch", arch_mod);
+    addDispatch(b, mod, target, optimize, dispatch_option orelse dispatchByDefault(target), arch_mod);
 
     if (b.pkg_hash.len != 0) return;
 
@@ -93,6 +95,7 @@ fn addDispatch(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     enabled: bool,
+    arch_mod: *std.Build.Module,
 ) void {
     const x86_64 = target.result.cpu.arch == .x86_64;
     const tiers = if (enabled and x86_64) simd.dispatchAbove(simd.isaOf(target.result.cpu)) else &.{};
@@ -128,7 +131,10 @@ fn addDispatch(
                 .target = target,
                 .optimize = optimize,
                 .pic = true,
-                .imports = &.{.{ .name = "dispatch_options", .module = tables_options.createModule() }},
+                .imports = &.{
+                    .{ .name = "dispatch_options", .module = tables_options.createModule() },
+                    .{ .name = "arch", .module = arch_mod },
+                },
             }),
             .use_llvm = true,
         });
@@ -155,7 +161,10 @@ fn addDispatch(
                 // Every call into an object is a call more than the kernel
                 // inline; no frame setup on top of it.
                 .omit_frame_pointer = if (optimize == .debug) null else true,
-                .imports = &.{.{ .name = "dispatch_options", .module = kernel_options.createModule() }},
+                .imports = &.{
+                    .{ .name = "dispatch_options", .module = kernel_options.createModule() },
+                    .{ .name = "arch", .module = arch_mod },
+                },
             }),
             // The kernels' byte shuffles are LLVM intrinsics.
             .use_llvm = true,

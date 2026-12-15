@@ -57,7 +57,7 @@ is the code this guide shows, compiled against the public module and run by
 
 A build for a generic x86-64 CPU (`-Dcpu=baseline`, `x86_64_v2`, `x86_64_v3`,
 or a cross target with no CPU given) compiles the package once per ISA tier
-above the target and picks the best one on the first call with `cpuid` and XCR0. A native or named CPU selects at compile time instead. `-Ddispatch=false`,
+above the target and picks the best one on the first call from `arch`'s CPUID and XCR0 facts. A native or named CPU selects at compile time instead. `-Ddispatch=false`,
 or `.dispatch = false` in the dependency's arguments, turns dispatch off.
 
 On aarch64, NEON has no runtime choice to make.

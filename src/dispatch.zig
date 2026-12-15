@@ -7,7 +7,7 @@
 //! Each wired public function goes through `call`: in a tier's object, `call`
 //! exports the function under a name for that tier; in the main build, it
 //! calls through a pointer of its own to the export for the best tier the
-//! CPU has, found with `cpuid` on its first call, or to the function in
+//! CPU has, found through `arch` on its first call, or to the function in
 //! place when the target's own ISA is the best. Arguments and results cross
 //! as machine words under the C calling convention. A call costs a load and
 //! an indirect call into the object: a median 0.9 ns over the kernel in
@@ -30,6 +30,7 @@ const Tier = simd.Tier;
 const above = simd.dispatchAbove;
 const x86 = std.Target.x86;
 
+const arch = @import("arch");
 const options = @import("dispatch_options");
 /// `off`: no dispatch, `simd.isa` only. `main`: the build consumers call,
 /// which dispatches. `kernel`: one tier's object, which exports. `tables`:
@@ -528,84 +529,11 @@ fn supports(features: std.Target.Cpu.Feature.Set, t: Tier) bool {
     return true;
 }
 
-/// The features of the CPU this runs on that any tier needs, from `cpuid`,
-/// with the AVX and AVX-512 ones only where the OS saves their registers.
+/// The features of the CPU this runs on that any tier needs, from arch's
+/// cached CPUID and XCR0 facts, with the AVX and AVX-512 ones only where the
+/// OS saves their registers.
 fn detect() std.Target.Cpu.Feature.Set {
-    return if (builtin.cpu.arch == .x86_64) detectX86() else .empty;
-}
-
-/// Feature bits in `cpuid` leaves 1 and 7.
-const Bit = struct { x86.Feature, u5 };
-const leaf1_ecx = [_]Bit{
-    .{ .sse3, 0 },   .{ .ssse3, 9 },   .{ .fma, 12 },   .{ .cx16, 13 }, .{ .sse4_1, 19 }, .{ .sse4_2, 20 },
-    .{ .movbe, 22 }, .{ .popcnt, 23 }, .{ .xsave, 26 }, .{ .avx, 28 },  .{ .f16c, 29 },
-};
-const leaf7_ebx = [_]Bit{
-    .{ .bmi, 3 },       .{ .avx2, 5 },      .{ .bmi2, 8 },      .{ .avx512f, 16 },
-    .{ .avx512dq, 17 }, .{ .avx512cd, 28 }, .{ .avx512bw, 30 }, .{ .avx512vl, 31 },
-};
-const leaf7_ecx = [_]Bit{
-    .{ .avx512vbmi, 1 }, .{ .avx512vbmi2, 6 }, .{ .gfni, 8 }, .{ .avx512bitalg, 12 }, .{ .avx512vpopcntdq, 14 },
-};
-
-fn detectX86() std.Target.Cpu.Feature.Set {
-    var set: std.Target.Cpu.Feature.Set = .empty;
-    const max = cpuid(0, 0)[0];
-    const l1 = cpuid(1, 0);
-    for (leaf1_ecx) |b| {
-        if (l1[2] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
-    }
-    if (max >= 7) {
-        const l7 = cpuid(7, 0);
-        for (leaf7_ebx) |b| {
-            if (l7[1] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
-        }
-        for (leaf7_ecx) |b| {
-            if (l7[2] >> b[1] & 1 != 0) set.addFeature(@backingInt(b[0]));
-        }
-    }
-    if (cpuid(0x80000000, 0)[0] >= 0x80000001) {
-        const e1 = cpuid(0x80000001, 0);
-        if (e1[2] & 1 != 0) set.addFeature(@backingInt(x86.Feature.sahf));
-        if (e1[2] >> 5 & 1 != 0) set.addFeature(@backingInt(x86.Feature.lzcnt));
-    }
-    // XCR0: SSE and AVX state (bits 1, 2); AVX-512 opmask and upper ZMM
-    // state (bits 5, 6, 7). Readable only when the OS set OSXSAVE.
-    const xcr0: u32 = if (l1[2] >> 27 & 1 != 0) xgetbv() else 0;
-    if (xcr0 & 0x6 != 0x6) {
-        for ([_]x86.Feature{ .avx, .avx2, .fma, .f16c }) |f| set.removeFeature(@backingInt(f));
-    }
-    if (xcr0 & 0xE6 != 0xE6) {
-        for (simd.tiers[0].need) |f| {
-            if (std.mem.startsWith(u8, @tagName(f), "avx512")) set.removeFeature(@backingInt(f));
-        }
-    }
-    return set;
-}
-
-fn cpuid(leaf: u32, sub: u32) [4]u32 {
-    var eax: u32 = undefined;
-    var ebx: u32 = undefined;
-    var ecx: u32 = undefined;
-    var edx: u32 = undefined;
-    asm volatile ("cpuid"
-        : [_] "={eax}" (eax),
-          [_] "={ebx}" (ebx),
-          [_] "={ecx}" (ecx),
-          [_] "={edx}" (edx),
-        : [_] "{eax}" (leaf),
-          [_] "{ecx}" (sub),
-    );
-    return .{ eax, ebx, ecx, edx };
-}
-
-fn xgetbv() u32 {
-    return asm volatile (
-        \\ xor %%ecx, %%ecx
-        \\ xgetbv
-        : [_] "={eax}" (-> u32),
-        :
-        : .{ .edx = true, .ecx = true });
+    return if (builtin.cpu.arch == .x86_64) arch.x86_64.detect().features else .empty;
 }
 
 /// Runs `f(args)` once for the target's own ISA and once for each linked
