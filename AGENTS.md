@@ -21,8 +21,10 @@ The repository lives at `baskingspot/utf` on GitHub, where the workflows under
 ## Environment
 
 Zig 0.17. The flake is the tool contract, from `baskingspot/nix`:
-`nix develop` is Zig 0.17, and provides Zig, `ziglint-0-17`, the docs tools, and
-the base tools, and nothing comes from the system PATH. The justfile is the
+direnv loads the dev shell from `.envrc`, which provides Zig 0.17,
+`ziglint-0-17`, the docs tools, and the base tools, and nothing comes from the
+system PATH. The shell is already in it, so run commands directly. For another
+directory's dev shell, use `direnv exec <dir> <command>`. The justfile is the
 command interface: `just test`, `just check`, `just lint`, `just ci`. Run
 `just fmt` before you commit. CI runs `just ci`, `just check-dispatch` on
 x86-64, and `just check` on the aarch64 runners.
