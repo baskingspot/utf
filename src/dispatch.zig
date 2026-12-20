@@ -5,14 +5,14 @@
 //! package once more for each tier above the target's own ISA, as an object
 //! for that tier's CPU model, and links the objects into the `utf` module.
 //! Each wired public function goes through `call`: in a tier's object, `call`
-//! exports the function under a name for that tier; in the main build, it
-//! calls through a pointer of its own to the export for the best tier the
-//! CPU has, found through `arch` on its first call, or to the function in
-//! place when the target's own ISA is the best. Arguments and results cross
-//! as machine words under the C calling convention. A call costs a load and
-//! an indirect call into the object: a median 0.9 ns over the kernel in
-//! place, where simdutf's dispatch costs 2.6 ns
-//! (docs/slop/results/calls-20261031.md).
+//! exports the function under a name for that tier through `arch.word`; in
+//! the main build, it calls through an arch.word slot to the export for the
+//! best tier the CPU has, found through `arch` on its first call, or to the
+//! function in place when the target's own ISA is the best. Arguments and
+//! results cross as machine words under the C calling convention (`arch` owns
+//! that ABI). A call costs a load and an indirect call into the object: a
+//! median 0.9 ns over the kernel in place, where simdutf's dispatch costs
+//! 2.6 ns (docs/slop/results/calls-20261031.md).
 //!
 //! build.zig turns this on for generic x86-64 targets (`-Dcpu=baseline`,
 //! `x86_64_v2`, `x86_64_v3`, or a cross target with no CPU given) and leaves
@@ -48,17 +48,13 @@ const linked = if (role == .main) above(simd.isa) else &[_]Tier{};
 /// Runs `f(args)` on the best kernels the CPU has. A public function wires
 /// itself up by moving its body into a private `f` and returning
 /// `dispatch.call(@src(), f, .{ args })`; `@src()` names the export, so each
-/// public function must call it directly. Arguments are slices, pointers,
-/// integers, enums, bools, and structs of those that fit in a word, which
-/// travel as words, and other types, which travel by pointer, up to six
-/// words in all; results
-/// are void, a word, a struct of up to two word fields, like `Result`, or
-/// one of three, like `ConvertResult` (`Ret`).
+/// public function must call it directly. The word ABI is `arch.word`; this
+/// wrapper keeps utf's source-named symbols, shared tables, and test pin.
 pub inline fn call(
     comptime src: std.lang.SourceLocation,
     comptime f: anytype,
     args: std.meta.ArgsTuple(@TypeOf(f)),
-) Return(f) {
+) arch.word.Return(@TypeOf(f)) {
     switch (role) {
         // The result goes through words, so it is built from scalars once:
         // returned as it is, a kernel that returns a struct from more than
@@ -66,241 +62,93 @@ pub inline fn call(
         // copies the chosen one with one 16-byte load, which cannot forward
         // from the narrower stores that wrote it, 5-10 ns a call
         // (docs/slop/results/dispatch-wave3-20261031.md).
-        .off => return fromWords(Return(f), toResult(@call(.always_inline, f, args))),
+        .off => return unpack(
+            arch.word.Return(@TypeOf(f)),
+            pack(@call(.always_inline, f, args)),
+        ),
         // The tables object calls nothing.
         .tables => unreachable,
         .kernel => {
-            comptime @export(&Entry(f).entry, .{ .name = symbol(src, simd.isa), .visibility = .hidden });
+            comptime arch.word.exportEntry(
+                f,
+                options.prefix,
+                @tagName(simd.isa),
+                sourceName(src),
+            );
             return @call(.always_inline, f, args);
         },
         .main => {
-            var w: [6]usize = undefined;
-            comptime var i = 0;
-            inline for (comptime @typeInfo(@TypeOf(f)).@"fn".param_types, 0..) |p, k| {
-                i += toWords(p.?, &args[k], w[i..]);
-            }
             const S = Slot(src, f);
             // A test that pins another tier sends the call back through
             // `resolve`, which picks the pinned one.
-            if (pin and S.isa != pinned) S.entry = &S.resolve;
+            if (pin and S.isa != pinned) S.slot.entry = &S.resolve;
             // One load and one indirect call, where a cached tier and a
             // jump to its call cost a load, a compare, a table load, an
             // indirect jump, and a direct call
-            // (docs/slop/results/calls-20261031.md). The result comes back
-            // as a scalar and the struct is built from it here: a struct
-            // returned whole joined as a choice of stack slots, copied out
-            // with one wide load that cannot forward (the stall above).
-            const entry = @atomicLoad(*const EntryFn(Return(f)), &S.entry, .monotonic);
-            return fromWords(Return(f), entry(w[0], w[1], w[2], w[3], w[4], w[5]));
+            // (docs/slop/results/calls-20261031.md).
+            return S.slot.call(args);
         },
     }
 }
 
-/// The entry `call` takes for `src`'s function: a pointer to the best tier's
+/// The slot `call` takes for `src`'s function: a pointer to the best tier's
 /// export, which starts as `resolve`. Its first call finds the tier and
 /// stores the pointer, as an ELF IFUNC would at load time; a racing first
-/// call stores the same pointer.
+/// call stores the same pointer. The slot and its word ABI are `arch.word`.
 fn Slot(comptime src: std.lang.SourceLocation, comptime f: anytype) type {
+    const F = @TypeOf(f);
     return struct {
-        var entry: *const EntryFn(Return(f)) = &resolve;
-        /// The tier `entry` was resolved for, in pinned test builds.
+        var slot: arch.word.Slot(F) = .{ .entry = &resolve };
+        /// The tier `slot.entry` was resolved for, in pinned test builds.
         var isa: Isa = if (pin) simd.isa else undefined;
 
-        fn resolve(w0: usize, w1: usize, w2: usize, w3: usize, w4: usize, w5: usize) callconv(.c) Ret(Return(f)) {
+        fn resolve(
+            w0: usize,
+            w1: usize,
+            w2: usize,
+            w3: usize,
+            w4: usize,
+            w5: usize,
+        ) callconv(.c) arch.word.Packed(arch.word.Return(F)) {
             @branchHint(.cold);
             const l = level();
             const e = pick(l);
             if (pin) isa = l;
-            @atomicStore(*const EntryFn(Return(f)), &entry, e, .monotonic);
+            @atomicStore(*const arch.word.EntryFn(F), &slot.entry, e, .monotonic);
             return e(w0, w1, w2, w3, w4, w5);
         }
 
-        fn pick(l: Isa) *const EntryFn(Return(f)) {
+        fn pick(l: Isa) *const arch.word.EntryFn(F) {
             inline for (linked) |t| {
-                if (l == t.isa) return @extern(*const EntryFn(Return(f)), .{
-                    .name = symbol(src, t.isa),
+                if (l == t.isa) return @extern(*const arch.word.EntryFn(F), .{
+                    .name = arch.symbol(@tagName(t.isa), options.prefix, sourceName(src)),
                     .visibility = .hidden,
                 });
             }
-            return &Entry(f).entry;
+            return arch.word.localEntry(f);
         }
     };
 }
 
-fn Return(comptime f: anytype) type {
-    return @typeInfo(@TypeOf(f)).@"fn".return_type.?;
-}
-
-/// Two words, the first in the low half: on x86-64 a `u128`, which comes
-/// back in two registers under the C calling convention, and which LLVM,
-/// unlike a struct of two words, keeps in registers instead of a stack slot.
-const Words = @Int(.unsigned, 2 * @bitSizeOf(usize));
-
-/// What an entry returns for a function returning `R`: `R` itself where the
-/// C calling convention has it, so the call can be a tail call, else words.
-fn Ret(comptime R: type) type {
-    return RetAs(R, tight);
-}
-
-/// Whether a struct of three fields crosses in two words: where results
-/// cross into a tier's object, which is only on x86-64. Its first field is
-/// an enum of a byte and the other two are words, equal where the enum is
-/// its first value, as `ConvertResult`'s `count` and `written` are on
-/// success. The second word is the first word field. The first word is zero
-/// for the first enum value, as a `Result`'s is on success, and otherwise
-/// the enum in its low byte and the third field in the 56 bits above, which
-/// hold it because it counts code units in memory, and x86-64 user
-/// addresses are below 2^56 (2^47 without 5-level paging). Three words would
-/// come back through memory under the C calling convention, a store and a
-/// load a call; packing every result cost the dispatched checked
-/// conversions 0.8 TSC ticks a call (docs/slop/results/convert-written-20261102.md).
-/// Elsewhere, where no result crosses (and on 32-bit targets, which do not
-/// dispatch), it is three words, which LLVM keeps in registers within the
-/// function.
+/// Whether a result crossing into a tier's object uses the tight two-word
+/// form. A build with no dispatch rebuilds results in three words inside one
+/// function; only a dispatched call crosses an object boundary.
 const tight = role != .off;
 
-fn RetAs(comptime R: type, comptime t: bool) type {
-    if (R == void or R == bool or R == usize) return R;
-    if (@typeInfo(R) == .@"struct" and @typeInfo(R).@"struct".field_names.len == 3 and !t) {
-        return @Int(.unsigned, 3 * @bitSizeOf(usize));
-    }
-    return Words;
+/// utf's word result shape for `R`: `arch.word.PackedAs` with utf's `tight`
+/// rule.
+pub fn Packed(comptime R: type) type {
+    return arch.word.PackedAs(R, tight);
 }
 
-fn EntryFn(comptime R: type) type {
-    return fn (usize, usize, usize, usize, usize, usize) callconv(.c) Ret(R);
+/// Packs a result in utf's word shape, for a kernel's out-of-line helpers.
+pub inline fn pack(r: anytype) Packed(@TypeOf(r)) {
+    return arch.word.packAs(tight, r);
 }
 
-fn Entry(comptime f: anytype) type {
-    return struct {
-        fn entry(w0: usize, w1: usize, w2: usize, w3: usize, w4: usize, w5: usize) callconv(.c) Ret(Return(f)) {
-            return toResult(@call(.always_inline, f, argsFromWords(f, .{ w0, w1, w2, w3, w4, w5 })));
-        }
-    };
-}
-
-inline fn argsFromWords(comptime f: anytype, w: [6]usize) std.meta.ArgsTuple(@TypeOf(f)) {
-    var args: std.meta.ArgsTuple(@TypeOf(f)) = undefined;
-    comptime var i = 0;
-    inline for (comptime @typeInfo(@TypeOf(f)).@"fn".param_types, 0..) |p, k| {
-        args[k] = argFromWords(p.?, w[i..]);
-        i += comptime wordCount(p.?);
-    }
-    comptime assert(i <= w.len);
-    return args;
-}
-
-/// How an argument of type `T` travels: a slice as its pointer and length,
-/// a scalar as one word, anything else as a pointer to it.
-const Pass = enum { slice, word, ref };
-
-fn pass(comptime T: type) Pass {
-    return switch (@typeInfo(T)) {
-        .pointer => |p| if (p.size == .slice) .slice else .word,
-        .int => |n| if (n.bits <= @bitSizeOf(usize)) .word else .ref,
-        .bool, .@"enum" => .word,
-        .@"struct" => if (fieldBits(T) <= @bitSizeOf(usize)) .word else .ref,
-        else => .ref,
-    };
-}
-
-/// The bits of a word that hold `T`, a struct, packed as it is or field by
-/// field, such as `base64.EncodeOptions`; more than a word where a field is
-/// not an integer, enum, or bool. In a word, such options cost no stack
-/// store and reload around the call.
-fn fieldBits(comptime T: type) usize {
-    const s = @typeInfo(T).@"struct";
-    if (s.layout == .@"packed") return @bitSizeOf(T);
-    var bits: usize = 0;
-    const count = comptime s.field_names.len;
-    inline for (0..count) |i| bits += switch (@typeInfo(s.field_types[i])) {
-        .int, .@"enum", .bool => @bitSizeOf(s.field_types[i]),
-        else => @bitSizeOf(usize) + 1,
-    };
-    return bits;
-}
-
-fn wordCount(comptime T: type) usize {
-    return if (pass(T) == .slice) 2 else 1;
-}
-
-inline fn toWords(comptime T: type, x: *const T, w: []usize) usize {
-    switch (comptime pass(T)) {
-        .slice => {
-            w[0] = @intFromPtr(x.ptr);
-            w[1] = x.len;
-        },
-        .ref => w[0] = @intFromPtr(x),
-        .word => w[0] = toWord(x.*),
-    }
-    return comptime wordCount(T);
-}
-
-inline fn argFromWords(comptime T: type, w: []const usize) T {
-    return switch (comptime pass(T)) {
-        .slice => @as(@TypeOf(@as(T, undefined).ptr), @ptrFromInt(w[0]))[0..w[1]],
-        .ref => @as(*const T, @ptrFromInt(w[0])).*,
-        .word => fromWord(T, w[0]),
-    };
-}
-
-inline fn toWord(x: anytype) usize {
-    const T = @TypeOf(x);
-    const s = switch (@typeInfo(T)) {
-        .@"struct" => |s| if (s.layout == .@"packed") return scalarWord(x) else s,
-        else => return scalarWord(x),
-    };
-    // A struct of scalars, field by field from the low bits.
-    var w: usize = 0;
-    comptime var at = 0;
-    const count = comptime s.field_names.len;
-    inline for (0..count) |i| {
-        const name = comptime s.field_names[i];
-        const field_t = comptime s.field_types[i];
-        w |= scalarWord(@field(x, name)) << at;
-        at += @bitSizeOf(field_t);
-    }
-    return w;
-}
-
-inline fn scalarWord(x: anytype) usize {
-    const T = @TypeOf(x);
-    return switch (@typeInfo(T)) {
-        .pointer => @intFromPtr(x),
-        .bool => @intFromBool(x),
-        .@"enum" => @intCast(@backingInt(x)),
-        .int => |n| @as(@Int(.unsigned, @bitSizeOf(usize)), @as(@Int(.unsigned, n.bits), @bitCast(x))),
-        .@"struct" => @as(@Int(.unsigned, @bitSizeOf(T)), @bitCast(x)),
-        else => @compileError("dispatch: no word for " ++ @typeName(T)),
-    };
-}
-
-inline fn fromWord(comptime T: type, w: usize) T {
-    const s = switch (@typeInfo(T)) {
-        .@"struct" => |s| if (s.layout == .@"packed") return scalarFromWord(T, w) else s,
-        else => return scalarFromWord(T, w),
-    };
-    var x: T = undefined;
-    comptime var at = 0;
-    const count = comptime s.field_names.len;
-    inline for (0..count) |i| {
-        const name = comptime s.field_names[i];
-        const field_t = comptime s.field_types[i];
-        @field(x, name) = scalarFromWord(field_t, w >> at & ((1 << @bitSizeOf(field_t)) - 1));
-        at += @bitSizeOf(field_t);
-    }
-    return x;
-}
-
-inline fn scalarFromWord(comptime T: type, w: usize) T {
-    return switch (@typeInfo(T)) {
-        .pointer => @ptrFromInt(w),
-        .bool => w != 0,
-        .@"enum" => @fromBackingInt(@intCast(w)),
-        .int => |n| @bitCast(@as(@Int(.unsigned, n.bits), @truncate(w))),
-        .@"struct" => @bitCast(@as(@Int(.unsigned, @bitSizeOf(T)), @truncate(w))),
-        else => @compileError("dispatch: no word for " ++ @typeName(T)),
-    };
+/// Unpacks a result in utf's word shape.
+pub inline fn unpack(comptime R: type, w: Packed(R)) R {
+    return arch.word.unpackAs(R, tight, w);
 }
 
 /// `value`, a table the kernels of more than one tier read, once in a
@@ -338,107 +186,17 @@ pub fn shared(comptime name: []const u8, comptime value: anytype) *align(16) con
     return @extern(?*align(16) const T, .{ .name = global, .linkage = .weak, .visibility = .hidden }).?;
 }
 
-/// For a kernel's own out-of-line parts, as for `call`: `pack` turns a
-/// result into what an entry returns, a scalar that comes back in
-/// registers, and `unpack` builds the result from it. A `Result` returned
-/// whole from a `noinline` function went through memory, where loading its
-/// `err` from the upper half of the 16-byte store that wrote it stalled,
-/// about 7 ns a call (docs/slop/results/calls-20261031.md).
-pub const Packed = Ret;
-pub const pack = toResult;
-pub const unpack = fromWords;
-
-inline fn toResult(r: anytype) Ret(@TypeOf(r)) {
-    return toResultAs(tight, r);
-}
-
-inline fn fromWords(comptime R: type, w: Ret(R)) R {
-    return fromWordsAs(R, tight, w);
-}
-
-inline fn toResultAs(comptime t: bool, r: anytype) RetAs(@TypeOf(r), t) {
-    const R = @TypeOf(r);
-    const W = RetAs(R, t);
-    if (W == R) return r;
-    return switch (@typeInfo(R)) {
-        .@"struct" => |s| blk: {
-            const count = comptime s.field_names.len;
-            if (count > 3) @compileError("dispatch: more than three fields in " ++ @typeName(R));
-            if (count == 3 and @bitSizeOf(W) < 3 * @bitSizeOf(usize)) {
-                comptime checkTight(s);
-                const tag = toWord(@field(r, s.field_names[0]));
-                const first = @field(r, s.field_names[1]);
-                const second = @field(r, s.field_names[2]);
-                const high = @as(W, first) << @bitSizeOf(usize);
-                // The first enum value (`none`) says the two words are
-                // equal: the low word is zero, as a two-field result's tag
-                // is, with no shifts on the path every success takes.
-                if (tag == 0) {
-                    assert(second == first);
-                    break :blk high;
-                }
-                assert(second >> (@bitSizeOf(usize) - 8) == 0);
-                break :blk @as(W, tag | second << 8) | high;
-            }
-            var w: W = 0;
-            inline for (0..count) |k| {
-                const name = comptime s.field_names[k];
-                w |= @as(W, toWord(@field(r, name))) << (@bitSizeOf(usize) * k);
-            }
-            break :blk w;
-        },
-        else => toWord(r),
-    };
-}
-
-inline fn fromWordsAs(comptime R: type, comptime t: bool, w: RetAs(R, t)) R {
-    const W = RetAs(R, t);
-    if (W == R) return w;
-    return switch (@typeInfo(R)) {
-        .@"struct" => |s| blk: {
-            var r: R = undefined;
-            const count = comptime s.field_names.len;
-            if (count == 3 and @bitSizeOf(W) < 3 * @bitSizeOf(usize)) {
-                comptime checkTight(s);
-                const low: usize = @truncate(w);
-                const first: usize = @truncate(w >> @bitSizeOf(usize));
-                @field(r, s.field_names[0]) = fromWord(s.field_types[0], low & 0xFF);
-                @field(r, s.field_names[1]) = first;
-                @field(r, s.field_names[2]) = if (low & 0xFF == 0) first else low >> 8;
-                break :blk r;
-            }
-            inline for (0..count) |k| {
-                const name = comptime s.field_names[k];
-                const field_t = comptime s.field_types[k];
-                @field(r, name) = fromWord(field_t, @truncate(w >> (@bitSizeOf(usize) * k)));
-            }
-            break :blk r;
-        },
-        else => fromWord(R, @truncate(w)),
-    };
-}
-
-/// A struct that crosses in two words with three fields: an enum of a byte,
-/// then two words that are equal where the enum is its first value, on a
-/// 64-bit target (`tight`).
-fn checkTight(comptime s: std.lang.Type.Struct) void {
-    const ok = @bitSizeOf(usize) == 64 and
-        @typeInfo(s.field_types[0]) == .@"enum" and @bitSizeOf(s.field_types[0]) <= 8 and
-        s.field_types[1] == usize and s.field_types[2] == usize;
-    if (!ok) @compileError("dispatch: three fields cross only as an enum of a byte and two usize, on 64-bit targets");
-}
-
-/// The export for `src`'s function in `isa`'s object, such as
-/// `utf_1a2b3c4d_avx2_validate_utf8`. The prefix is unique to this build of
-/// the package, so two builds of it can link into one program.
-fn symbol(comptime src: std.lang.SourceLocation, comptime isa: Isa) [:0]const u8 {
+/// The part of an exported symbol that names `src`: its file, sanitized to
+/// identifier characters, and its function name. `arch.symbol` adds the
+/// prefix and tier id.
+fn sourceName(comptime src: std.lang.SourceLocation) [:0]const u8 {
     comptime {
         var file: []const u8 = src.file;
         if (std.mem.endsWith(u8, file, ".zig")) file = file[0 .. file.len - 4];
         var name: [file.len]u8 = undefined;
         for (&name, file) |*c, s| c.* = if (std.ascii.isAlphanumeric(s)) s else '_';
         const n = name;
-        return options.prefix ++ "_" ++ @tagName(isa) ++ "_" ++ n ++ "_" ++ src.fn_name;
+        return n ++ "_" ++ src.fn_name;
     }
 }
 
@@ -566,45 +324,6 @@ fn isaHere() Isa {
 const testing = std.testing;
 const scalar = @import("scalar.zig");
 const validate = @import("validate.zig");
-const Result = @import("result.zig").Result;
-const ConvertResult = @import("result.zig").ConvertResult;
-
-test "arguments and results cross as words unchanged" {
-    const Opts = struct { a: u8, b: bool };
-    const P = packed struct(u8) { x: u3, y: u5 };
-    const E = enum(u8) { one = 1, two = 2 };
-    const s: []const u16 = &.{ 1, 2, 3 };
-    var w: [6]usize = undefined;
-    var i: usize = 0;
-    const o: Opts = .{ .a = 9, .b = true };
-    const p: P = .{ .x = 5, .y = 17 };
-    const n: i32 = -4;
-    i += toWords([]const u16, &s, w[i..]);
-    i += toWords(Opts, &o, w[i..]);
-    i += toWords(P, &p, w[i..]);
-    i += toWords(i32, &n, w[i..]);
-    try testing.expectEqual(5, i);
-    try testing.expectEqualSlices(u16, s, argFromWords([]const u16, w[0..]));
-    try testing.expectEqual(o, argFromWords(Opts, w[2..]));
-    try testing.expectEqual(p, argFromWords(P, w[3..]));
-    try testing.expectEqual(n, argFromWords(i32, w[4..]));
-    const r = Result.fail(.surrogate, 1 << (@bitSizeOf(usize) - 24));
-    try testing.expectEqual(r, fromWords(Result, toResult(r)));
-    // In three words, and in two where results cross into a tier's object,
-    // whichever this build is, with each field at its largest.
-    const big = std.math.maxInt(usize);
-    const c = ConvertResult.fail(.output_buffer_too_small, big, big - 1);
-    try testing.expectEqual(c, fromWordsAs(ConvertResult, false, toResultAs(false, c)));
-    if (@bitSizeOf(usize) == 64) {
-        const t = ConvertResult.fail(.output_buffer_too_small, big, (1 << 56) - 1);
-        try testing.expectEqual(t, fromWordsAs(ConvertResult, true, toResultAs(true, t)));
-        const ok = ConvertResult.ok(big);
-        try testing.expectEqual(ok, fromWordsAs(ConvertResult, true, toResultAs(true, ok)));
-        try testing.expectEqual(2 * @bitSizeOf(usize), @bitSizeOf(RetAs(ConvertResult, true)));
-    }
-    try testing.expectEqual(E.two, fromWords(E, toResult(E.two)));
-    try testing.expectEqual(true, fromWords(bool, toResult(true)));
-}
 
 test "detect agrees with std's CPU detection" {
     if (builtin.cpu.arch != .x86_64) return error.SkipZigTest;

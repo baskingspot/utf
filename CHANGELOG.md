@@ -7,9 +7,10 @@ All notable changes to utf are recorded here. The format follows
 
 ### Changed
 
-- The x86-64 runtime dispatch gets its CPUID and XCR0 facts from `arch`
-  instead of the in-tree decoder. The new `arch` dependency is pinned to
-  `75cd1b8`; there is no public API change.
+- The x86-64 runtime dispatch uses `arch` for CPUID/XCR0 detection and
+  `arch.word` for the word ABI, slots, and exported entries; the in-tree
+  copy is deleted. The `arch` dependency is pinned to `48f3250`; there is no
+  public API change.
 
 ## [0.2.5] - 2026-12-14
 

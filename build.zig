@@ -17,9 +17,9 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const arch_mod = b.dependency("arch", .{ .target = target, .optimize = optimize }).module("arch");
-    mod.addImport("arch", arch_mod);
-    addDispatch(b, mod, target, optimize, dispatch_option orelse dispatchByDefault(target), arch_mod);
+    const arch_dep = b.dependency("arch", .{ .target = target, .optimize = optimize });
+    mod.addImport("arch", arch_dep.module("arch"));
+    addDispatch(b, mod, target, optimize, dispatch_option orelse dispatchByDefault(target), arch_dep);
 
     if (b.pkg_hash.len != 0) return;
 
@@ -95,8 +95,9 @@ fn addDispatch(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     enabled: bool,
-    arch_mod: *std.Build.Module,
+    arch_dep: *std.Build.Dependency,
 ) void {
+    const arch_mod = arch_dep.module("arch");
     const x86_64 = target.result.cpu.arch == .x86_64;
     const tiers = if (enabled and x86_64) simd.dispatchAbove(simd.isaOf(target.result.cpu)) else &.{};
     // Unique to this build of the package, so two builds of it, such as two
@@ -151,6 +152,13 @@ fn addDispatch(
         kernel_options.addOption(Role, "role", .kernel);
         kernel_options.addOption([]const u8, "prefix", prefix);
         kernel_options.addOption(bool, "pin", false);
+        // A fresh arch module for this tier's CPU, so the word-ABI entry
+        // inlines the kernel for the tier rather than the consumer target.
+        const tier_arch_mod = b.createModule(.{
+            .root_source_file = arch_dep.path("src/root.zig"),
+            .target = tier_target,
+            .optimize = optimize,
+        });
         const obj = b.addObject(.{
             .name = b.fmt("utf-{t}", .{t.isa}),
             .root_module = b.createModule(.{
@@ -163,7 +171,7 @@ fn addDispatch(
                 .omit_frame_pointer = if (optimize == .debug) null else true,
                 .imports = &.{
                     .{ .name = "dispatch_options", .module = kernel_options.createModule() },
-                    .{ .name = "arch", .module = arch_mod },
+                    .{ .name = "arch", .module = tier_arch_mod },
                 },
             }),
             // The kernels' byte shuffles are LLVM intrinsics.
