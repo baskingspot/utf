@@ -23,10 +23,10 @@
 //!   `multishift` (`vpmultishiftqb`), with BMI2's `pext` and `pdep`.
 
 const std = @import("std");
-const builtin = @import("builtin");
-const testing = std.testing;
 const assert = std.debug.assert;
 const x86 = std.Target.x86;
+const testing = std.testing;
+const builtin = @import("builtin");
 
 pub const Isa = enum { avx512, avx2, sse, neon, generic };
 

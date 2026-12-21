@@ -7,10 +7,11 @@
 
 const std = @import("std");
 const Endian = std.lang.Endian;
+const builtin = @import("builtin");
+
+const dispatch = @import("dispatch.zig");
 const scalar = @import("scalar_convert.zig");
 const simd = @import("simd.zig");
-const dispatch = @import("dispatch.zig");
-const builtin = @import("builtin");
 
 const native = builtin.cpu.arch.endian();
 

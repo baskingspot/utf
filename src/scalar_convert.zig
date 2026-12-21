@@ -21,12 +21,13 @@
 //! comptime `Endian`, as simdutf's `char16_t` functions do. UTF-32 is native.
 
 const std = @import("std");
-const builtin = @import("builtin");
-const testing = std.testing;
 const Endian = std.lang.Endian;
+const testing = std.testing;
+const builtin = @import("builtin");
+
 const result = @import("result.zig");
-const Error = result.Error;
 const ConvertResult = result.ConvertResult;
+const Error = result.Error;
 
 const native = builtin.cpu.arch.endian();
 

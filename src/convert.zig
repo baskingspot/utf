@@ -31,17 +31,19 @@
 //! built at comptime.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const assert = std.debug.assert;
 const print = std.debug.print;
 const Endian = std.lang.Endian;
-const result = @import("result.zig");
-const ConvertResult = result.ConvertResult;
-const BmpResult = result.BmpResult;
+const builtin = @import("builtin");
+
 const bmp = @import("bmp.zig");
+const dispatch = @import("dispatch.zig");
+const length = @import("length.zig");
+const result = @import("result.zig");
+const BmpResult = result.BmpResult;
+const ConvertResult = result.ConvertResult;
 const scalar = @import("scalar_convert.zig");
 const simd = @import("simd.zig");
-const dispatch = @import("dispatch.zig");
 
 const native = builtin.cpu.arch.endian();
 
@@ -3851,7 +3853,6 @@ fn latin1ToUnits(
 // exactly the needed size and smaller.
 
 const testing = std.testing;
-const length = @import("length.zig");
 const Self = @This();
 
 const Format = enum {

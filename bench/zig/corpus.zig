@@ -28,8 +28,8 @@
 //!     base64-mime/      base64/ wrapped at 76 columns with CRLF, as MIME does
 
 const std = @import("std");
-const mem = std.mem;
 const Io = std.Io;
+const mem = std.mem;
 
 const root = "bench/corpus-gen";
 const sizes = [_]usize{ 16, 64, 256, 4096, 65536, 1048576 };

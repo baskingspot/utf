@@ -5,8 +5,9 @@
 //! positions.
 
 const std = @import("std");
-const testing = std.testing;
 const assert = std.debug.assert;
+const testing = std.testing;
+
 const result = @import("result.zig");
 const Result = result.Result;
 

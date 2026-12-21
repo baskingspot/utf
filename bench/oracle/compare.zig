@@ -35,13 +35,13 @@
 //! than simdutf's forgiving one.
 
 const std = @import("std");
-const mem = std.mem;
 const Io = std.Io;
-const Random = std.Random;
+const mem = std.mem;
 const Allocator = mem.Allocator;
+const Random = std.Random;
 
-const utf = @import("utf");
 const Oracle = @import("Oracle");
+const utf = @import("utf");
 
 const batch_size = 20_000;
 /// The mismatches printed per check; the rest are counted.
@@ -1020,7 +1020,7 @@ pub fn main(init: std.process.Init) !u8 {
     var total: u64 = 0;
 
     {
-        var utf8 = try Runner.init(oracle, w, &utf8_defs, 1);
+        var utf8: Runner = try .init(oracle, w, &utf8_defs, 1);
         defer utf8.deinit();
         const swept = try sweepUtf8(&utf8, gpa, &buf);
         for (0..n) |_| {
@@ -1034,7 +1034,7 @@ pub fn main(init: std.process.Init) !u8 {
     }
 
     for (phases) |phase| {
-        var runner = try Runner.init(oracle, w, phase.defs, phase.unit);
+        var runner: Runner = try .init(oracle, w, phase.defs, phase.unit);
         defer runner.deinit();
         for (0..n / 4) |_| {
             buf.clearRetainingCapacity();

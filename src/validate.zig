@@ -12,14 +12,15 @@
 //! validators'.
 
 const std = @import("std");
-const builtin = @import("builtin");
-const testing = std.testing;
 const assert = std.debug.assert;
-const simd = @import("simd.zig");
+const testing = std.testing;
+const builtin = @import("builtin");
+
 const dispatch = @import("dispatch.zig");
-const scalar = @import("scalar.zig");
-const Result = @import("result.zig").Result;
 const Error = @import("result.zig").Error;
+const Result = @import("result.zig").Result;
+const scalar = @import("scalar.zig");
+const simd = @import("simd.zig");
 
 const Bytes = simd.Block(u8);
 

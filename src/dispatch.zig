@@ -20,18 +20,22 @@
 //! before; `-Ddispatch` overrides. aarch64 always chooses at comptime.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const assert = std.debug.assert;
-const simd = @import("simd.zig");
-const root = @import("root.zig");
-const bmp = @import("bmp.zig");
-const Isa = simd.Isa;
-const Tier = simd.Tier;
-const above = simd.dispatchAbove;
 const x86 = std.Target.x86;
+const builtin = @import("builtin");
 
 const arch = @import("arch");
 const options = @import("dispatch_options");
+
+const bmp = @import("bmp.zig");
+const root = @import("root.zig");
+const scalar = @import("scalar.zig");
+const simd = @import("simd.zig");
+const above = simd.dispatchAbove;
+const Isa = simd.Isa;
+const Tier = simd.Tier;
+const validate = @import("validate.zig");
+
 /// `off`: no dispatch, `simd.isa` only. `main`: the build consumers call,
 /// which dispatches. `kernel`: one tier's object, which exports. `tables`:
 /// the object that defines the tables the tiers share (`shared`).
@@ -322,8 +326,6 @@ fn isaHere() Isa {
 }
 
 const testing = std.testing;
-const scalar = @import("scalar.zig");
-const validate = @import("validate.zig");
 
 test "detect agrees with std's CPU detection" {
     if (builtin.cpu.arch != .x86_64) return error.SkipZigTest;

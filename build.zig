@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const simd = @import("src/simd.zig");
 
 pub fn build(b: *std.Build) void {

@@ -2,17 +2,18 @@
 
 const std = @import("std");
 const testing = std.testing;
+
 const result = @import("result.zig");
 
-pub const Error = result.Error;
-pub const Result = result.Result;
-pub const ConvertResult = result.ConvertResult;
-pub const BmpResult = result.BmpResult;
-pub const scalar = @import("scalar.zig");
-pub const scalar_convert = @import("scalar_convert.zig");
+pub const base64 = @import("base64.zig");
 pub const convert = @import("convert.zig");
 pub const length = @import("length.zig");
-pub const base64 = @import("base64.zig");
+pub const BmpResult = result.BmpResult;
+pub const ConvertResult = result.ConvertResult;
+pub const Error = result.Error;
+pub const Result = result.Result;
+pub const scalar = @import("scalar.zig");
+pub const scalar_convert = @import("scalar_convert.zig");
 pub const validate = @import("validate.zig");
 
 test {

@@ -12,21 +12,22 @@
 //! returns.
 
 const std = @import("std");
-const builtin = @import("builtin");
-const testing = std.testing;
 const assert = std.debug.assert;
 const print = std.debug.print;
-const simd = @import("simd.zig");
+const testing = std.testing;
+const builtin = @import("builtin");
+
 const dispatch = @import("dispatch.zig");
 const result = @import("result.zig");
 const Result = result.Result;
+const simd = @import("simd.zig");
 
 pub const scalar = @import("scalar_base64.zig");
 pub const Alphabet = scalar.Alphabet;
-pub const LastChunk = scalar.LastChunk;
-pub const EncodeOptions = scalar.EncodeOptions;
 pub const DecodeOptions = scalar.DecodeOptions;
 pub const encodedLen = scalar.encodedLen;
+pub const EncodeOptions = scalar.EncodeOptions;
+pub const LastChunk = scalar.LastChunk;
 pub const maxDecodedLen = scalar.maxDecodedLen;
 
 /// Encodes `src` into `dst` and returns the number of characters written,

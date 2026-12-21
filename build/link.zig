@@ -3,7 +3,9 @@
 //! references included, until the linker drops the unreached ones, and an
 //! unoptimized build drops none: this checks that those references resolve
 //! in a program that calls few of the kernels, on each object format.
+
 const std = @import("std");
+
 const utf = @import("utf");
 
 pub fn main() void {

@@ -4,8 +4,9 @@
 //! included, on every input.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const testing = std.testing;
+const builtin = @import("builtin");
+
 const result = @import("result.zig");
 const Result = result.Result;
 

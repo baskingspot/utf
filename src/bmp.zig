@@ -14,11 +14,15 @@
 //! `utf8ToBmp`; or, with neither, a store a character.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const print = std.debug.print;
-const simd = @import("simd.zig");
-const BmpResult = @import("result.zig").BmpResult;
+const builtin = @import("builtin");
+
+const convert = @import("convert.zig");
 const dispatch = @import("dispatch.zig");
+const BmpResult = @import("result.zig").BmpResult;
+const ConvertResult = @import("result.zig").ConvertResult;
+const scalar = @import("scalar_convert.zig");
+const simd = @import("simd.zig");
 
 const native = builtin.cpu.arch.endian();
 const llvm = builtin.zig_backend == .stage2_llvm;
@@ -518,9 +522,6 @@ inline fn lanesUp(m: @Vector(window, u8), comptime n: usize) @Vector(window, u8)
 }
 
 const testing = std.testing;
-const convert = @import("convert.zig");
-const scalar = @import("scalar_convert.zig");
-const ConvertResult = @import("result.zig").ConvertResult;
 
 /// The UTF-8 of `u` as `bmpToUtf8` writes it: a surrogate as the three
 /// bytes it would take as a code point.

@@ -6,6 +6,7 @@
 //! program that calls one kernel linked every kernel's constants. Each pool
 //! is used by the function after it alone, so its own section is collected
 //! with that function.
+
 const std = @import("std");
 
 const plain = "\t.section\t.rodata,\"a\",@progbits\n";
@@ -15,7 +16,7 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.arena.allocator();
     const args = try init.minimal.args.toSlice(gpa);
     if (args.len != 3) return error.Usage;
-    const cwd = std.Io.Dir.cwd();
+    const cwd: std.Io.Dir = .cwd();
     const in = try cwd.readFileAlloc(io, args[1], gpa, .unlimited);
     var out: std.ArrayList(u8) = .empty;
     var rest = in;

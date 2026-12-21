@@ -11,11 +11,11 @@
 //! Each `run` spawns the oracle once, so batch thousands of requests per
 //! call. `just oracle-build` builds the oracle.
 
-const Oracle = @This();
-
 const std = @import("std");
-const mem = std.mem;
 const Io = std.Io;
+const mem = std.mem;
+
+const Oracle = @This();
 
 io: Io,
 /// Allocates the encoded batch and the responses, which the caller frees

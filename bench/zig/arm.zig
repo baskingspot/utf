@@ -26,12 +26,12 @@
 //! std has no function for.
 
 const std = @import("std");
-const mem = std.mem;
 const Io = std.Io;
+const mem = std.mem;
+const impl = @import("build_options").impl;
 
 const testingx = @import("testingx");
 const utf = @import("utf");
-const impl = @import("build_options").impl;
 
 const corpus = "bench/corpus-gen";
 
