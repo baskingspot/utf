@@ -465,8 +465,9 @@ pub fn utf8ToBmp(src: []const u8, dst: []u16) BmpResult {
         const left = src.len - r;
         const x = if (left >= window + 2)
             decodeWindow(src[r..][0..window].*, src[r + 1 ..][0..window].*, src[r + 2 ..][0..window].*, carry, window)
-        else if (simd.has_masked) blk: {
-            // Masked loads, which read nothing past the input.
+        else if (simd.has_masked and pack == .compress) blk: {
+            // Masked loads, which read nothing past the input. They load
+            // 64 bytes, a window only where `vpcompressw` packs it.
             const b = simd.loadShort(u8, src[r..][0..@min(left, window)]);
             const n1 = simd.loadShort(u8, src[r + 1 ..][0..@min(left - 1, window)]);
             const n2: B = if (left >= 2) simd.loadShort(u8, src[r + 2 ..][0..@min(left - 2, window)]) else @splat(0);

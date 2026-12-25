@@ -12,6 +12,10 @@ All notable changes to utf are recorded here. The format follows
   copy is deleted. The `arch` dependency is pinned to `48f3250`; there is no
   public API change.
 
+### Fixed
+
+- Builds for an x86-64 CPU with AVX-512 but not VBMI2 (`-Dcpu=x86_64_v4`, `skylake_avx512`, `cascadelake`, `cooperlake`, `cannonlake`) compile when they use `convert.utf8ToBmp`: they failed with "expected type '@Vector(32, u8)', found '@Vector(64, u8)'".
+
 ## [0.2.5] - 2026-12-14
 
 ### Fixed

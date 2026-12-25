@@ -82,6 +82,12 @@ check-32:
     just check-target arm-linux-androideabi
     {{ if os() + "-" + arch() == "linux-x86_64" { "zig build test -Dtarget=x86-linux --summary all" } else { "just check-target x86-linux" } }}
 
+[doc("Compile-only gate for AVX-512 without VBMI2, as Skylake-X and Cascade Lake have (x86_64_v4), and with VBMI alone (cannonlake): kernels no dispatch tier and few hosts build")]
+[group("test")]
+check-avx512:
+    zig build check -Dtarget=x86_64-linux -Dcpu=x86_64_v4
+    zig build check -Dtarget=x86_64-linux -Dcpu=cannonlake
+
 [doc("Runtime dispatch on x86-64: the tests and the guide's examples built for the baseline CPU, so every wired call crosses into each kernel tier this CPU has, and the oracle against simdutf through the same build")]
 [group("test")]
 check-dispatch:
@@ -100,9 +106,9 @@ check-link:
     zig build link -Dtarget=x86_64-linux
     zig build link -Dtarget=x86_64-linux -Doptimize=ReleaseSmall
 
-[doc("The per-version gate: the unit tests and the guide's examples, the Windows and 32-bit compile gates, and the link gate")]
+[doc("The per-version gate: the unit tests and the guide's examples, the Windows, 32-bit, and AVX-512 compile gates, and the link gate")]
 [group("ci")]
-check: test check-windows check-32 check-link
+check: test check-windows check-32 check-avx512 check-link
 
 [doc("The main CI gate: the check gate, lint, and the docs build; the big-endian lane is its own job (`just test-big-endian`)")]
 [group("ci")]
