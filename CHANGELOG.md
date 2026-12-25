@@ -9,7 +9,7 @@ All notable changes to utf are recorded here. The format follows
 
 - The x86-64 runtime dispatch uses `arch` for CPUID/XCR0 detection and
   `arch.word` for the word ABI, slots, and exported entries; the in-tree
-  copy is deleted. The `arch` dependency is pinned to `48f3250`; there is no
+  copy is deleted. The `arch` dependency is pinned to `40c8879`; there is no
   public API change.
 
 ### Fixed

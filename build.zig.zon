@@ -40,8 +40,8 @@
             .lazy = true,
         },
         .arch = .{
-            .url = "git+https://github.com/baskingspot/arch#48f325089b638306b88382840558742fc7b1471b",
-            .hash = "arch-0.1.0-cFqf7IDKAQBmlPkGC0yTYOHTTS87aFDNkRQaUP6bGnXm",
+            .url = "git+https://github.com/baskingspot/arch#40c8879ceba39b437ad6ec6c8a958bd568fb336e",
+            .hash = "arch-0.1.0-cFqf7KzRAQCZMfq8ns2cX159U7Nqds3_2Bj3GYlLRgpI",
         },
     },
     // Specifies the set of files and directories that are included in this package.
