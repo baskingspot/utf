@@ -5,6 +5,8 @@ All notable changes to utf are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-25
+
 ### Changed
 
 - The x86-64 runtime dispatch uses `arch` for CPUID/XCR0 detection and
