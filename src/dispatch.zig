@@ -27,9 +27,13 @@ const builtin = @import("builtin");
 const arch = @import("arch");
 const options = @import("dispatch_options");
 
+const base64 = @import("base64.zig");
 const bmp = @import("bmp.zig");
-const root = @import("root.zig");
+const convert = @import("convert.zig");
+const length = @import("length.zig");
+const result = @import("result.zig");
 const scalar = @import("scalar.zig");
+const scalar_convert = @import("scalar_convert.zig");
 const simd = @import("simd.zig");
 const above = simd.dispatchAbove;
 const Isa = simd.Isa;
@@ -230,7 +234,16 @@ comptime {
         },
         // Every public function, so each `call` in them exports.
         .kernel => {
-            referenceAll(root);
+            referenceAll(base64);
+            referenceAll(bmp);
+            referenceAll(convert);
+            referenceAll(length);
+            referenceAll(result.BmpResult);
+            referenceAll(result.ConvertResult);
+            referenceAll(result.Result);
+            referenceAll(scalar);
+            referenceAll(scalar_convert);
+            referenceAll(validate);
             _ = &kernelIsa;
         },
         .tables => _ = bmp.shared_tables,

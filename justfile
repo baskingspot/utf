@@ -44,7 +44,7 @@ test-big-endian:
 [doc("Lint Zig, Go, Nix, Markdown, the workflows, and this justfile: ziglint, baskingspot-lint, zig fmt, gofmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:
-    ziglint
+    ziglint-0-17
     baskingspot-lint src
     zig fmt --check src build docs/examples build.zig build.zig.zon bench/build.zig bench/build.zig.zon bench/zig bench/oracle
     test -z "$(gofmt -l bench/go)"

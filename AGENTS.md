@@ -22,7 +22,7 @@ The repository lives at `baskingspot/utf` on GitHub, where the workflows under
 
 Zig 0.17. The flake is the tool contract, from `baskingspot/nix`:
 direnv loads the dev shell from `.envrc`, which provides Zig 0.17,
-`ziglint`, the docs tools, and the base tools, and nothing comes from the
+`ziglint-0-17`, the docs tools, and the base tools, and nothing comes from the
 system PATH. The shell is already in it, so run commands directly. For another
 directory's dev shell, use `direnv exec <dir> <command>`. The justfile is the
 command interface: `just test`, `just check`, `just lint`, `just ci`. Run
@@ -34,8 +34,8 @@ to `@backingInt` and `@fromBackingInt`, the language has `@splat` for a
 repeated array, not `**`, `@typeInfo` gives a struct's `field_names`,
 `field_types`, and `decl_names`, and a function's `param_types`, and
 `std.lang` and `std.lang.Optimize` (`.debug`, `.safe`, `.fast`, `.small`)
-replace `std.builtin` and `OptimizeMode`. Lint with `ziglint`, which reads
-the 0.17 std from the shell's `zig`, so 0.17 deprecations fire.
+replace `std.builtin` and `OptimizeMode`. Lint with `ziglint-0-17`, which
+targets the std it ships with, so 0.17 deprecations fire.
 
 Tests run under testingx, the org's test runner, a lazy dependency. Every
 `addTest` carries `.test_runner = .{ .path = dep.path("src/runner.zig"), .mode = .simple }`;
