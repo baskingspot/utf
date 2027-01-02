@@ -5,6 +5,10 @@ All notable changes to utf are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `arch` dependency pins the v0.2.0 release archive (`https://baskingspot.dev/arch/v0.2.0.tar.gz`) instead of the `40c8879` commit, matching the `crypto` and `scram` pins, so one build graph resolves one `arch` package. No public API change.
+
 ## [0.2.6] - 2026-12-25
 
 ### Changed
